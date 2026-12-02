@@ -1256,7 +1256,14 @@ a.service-card {
   transform: none;
 }
 
+/* Static 3D icons: top-right corner. Animated packs will replace later. */
 #services .service-card--icon {
+  --service-icon-scale: 1.15;
+  --service-icon-size: clamp(66px, 8vw, 114px);
+  --service-icon-width: calc(50% - 12px);
+  --service-icon-top: 20px;
+  --service-icon-right: 24px;
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -1268,31 +1275,41 @@ a.service-card {
 }
 
 #services .service-card--icon .service-icon-slot {
-  flex: 1 1 auto;
+  position: absolute;
+  top: var(--service-icon-top);
+  right: var(--service-icon-right);
+  bottom: auto;
+  left: auto;
+  width: calc(var(--service-icon-width) * var(--service-icon-scale));
+  height: calc(var(--service-icon-size) * var(--service-icon-scale));
   min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px 12px 6px;
+  padding: 0;
+  flex: none;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#services .service-card--icon .service-visual--icon,
+#services .service-card--icon .service-visual--icon img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 #services .service-card--icon .service-visual--icon {
   position: relative;
   inset: auto;
-  width: min(100%, 100%);
-  height: 100%;
-  min-height: clamp(132px, 16vw, 228px);
-  max-width: none;
   flex-shrink: 0;
+  background: transparent;
 }
 
 #services .service-card--icon .service-visual--icon img {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: clamp(132px, 16vw, 228px);
   object-fit: contain;
-  object-position: center center;
+  object-position: top right;
+  transform: none;
+  transition: none;
 }
 
 #services .service-card--icon .service-copy p {
@@ -1314,14 +1331,9 @@ a.service-card {
 }
 
 @media (min-width: 1100px) {
-  #services .service-card--icon .service-icon-slot {
-    padding: 20px 14px 8px;
-  }
-
-  #services .service-card--icon .service-visual--icon,
-  #services .service-card--icon .service-visual--icon img {
-    min-height: clamp(168px, 13vw, 248px);
-    max-height: clamp(168px, 13vw, 248px);
+  #services .service-card--icon {
+    --service-icon-size: clamp(84px, 6.5vw, 124px);
+    --service-icon-width: calc(50% - 14px);
   }
 }
 
@@ -1407,7 +1419,7 @@ a.service-card {
 }
 
 #services .service-card--icon:hover .service-visual img {
-  transform: scale(1.04);
+  transform: none;
 }
 
 #services .service-card::after {
@@ -2998,29 +3010,11 @@ a.service-card {
   }
 
   #services .service-card--icon {
+    --service-icon-size: clamp(49.5px, 19.5vw, 85px);
+    --service-icon-width: calc(50% - 6px);
+    --service-icon-top: 10px;
+    --service-icon-right: 12px;
     aspect-ratio: 3 / 4;
-  }
-
-  #services .service-card--icon .service-icon-slot {
-    flex: 1 1 auto;
-    padding: 12px 6px 2px;
-    min-height: clamp(109px, 41vw, 179px);
-  }
-
-  #services .service-card--icon .service-visual--icon {
-    width: min(100%, 100%);
-    max-width: none;
-    height: 100%;
-    min-height: clamp(99px, 39vw, 170px);
-  }
-
-  #services .service-card--icon .service-visual--icon img {
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    max-height: clamp(99px, 39vw, 170px);
-    object-fit: contain;
-    object-position: center center;
   }
 
   #services .service-card--icon .service-copy {

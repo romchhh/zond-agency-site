@@ -82,7 +82,7 @@ const ru: Dictionary = {
   services: {
     title: "Комплексные решения для вашего бренда",
     items: [
-      { index: "01", title: "Стратегия бренда", description: "Анализ целей и возможностей.", image: "/services/strategy.jpg" },
+      { index: "01", title: "Брендинг", description: "Анализ целей и возможностей.", image: "/services/strategy.jpg" },
       { index: "02", title: "Позиционирование", description: "Уникальная роль бренда на рынке.", image: "/services/positioning.jpg" },
       { index: "03", title: "Нейминг", description: "Название, которое запоминается.", image: "/services/naming.jpg" },
       { index: "04", title: "Логотип", description: "Лаконичный визуальный знак.", image: "/services/logo.jpg" },

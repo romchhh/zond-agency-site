@@ -82,7 +82,7 @@ const en: Dictionary = {
   services: {
     title: "Comprehensive solutions for your brand",
     items: [
-      { index: "01", title: "Brand strategy", description: "Goals and opportunity analysis.", image: "/services/strategy.jpg" },
+      { index: "01", title: "Branding", description: "Goals and opportunity analysis.", image: "/services/strategy.jpg" },
       { index: "02", title: "Positioning", description: "A unique role for your brand.", image: "/services/positioning.jpg" },
       { index: "03", title: "Naming", description: "A name people remember.", image: "/services/naming.jpg" },
       { index: "04", title: "Logo", description: "A concise visual mark.", image: "/services/logo.jpg" },

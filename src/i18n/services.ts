@@ -51,7 +51,7 @@ export const heroServiceSlugs: ServiceSlug[] = [
  * File numbers describe the artwork batch; cards follow the services grid order.
  */
 const serviceGridIconFileByCardIndex: Record<string, string> = {
-  "01": "01", // стратегія
+  "01": "01", // брендинг
   "02": "02", // позиціонування
   "03": "03", // неймінг
   "04": "05", // логотип

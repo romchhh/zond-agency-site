@@ -82,7 +82,7 @@ const uk: Dictionary = {
   services: {
     title: "Комплексні рішення для вашого бренду",
     items: [
-      { index: "01", title: "Стратегія бренду", description: "Аналіз цілей і можливостей.", image: "/services/strategy.jpg" },
+      { index: "01", title: "Брендинг", description: "Аналіз цілей і можливостей.", image: "/services/strategy.jpg" },
       { index: "02", title: "Позиціонування", description: "Унікальна роль бренду на ринку.", image: "/services/positioning.jpg" },
       { index: "03", title: "Неймінг", description: "Назва, що запам’ятовується.", image: "/services/naming.jpg" },
       { index: "04", title: "Логотип", description: "Лаконічний візуальний знак.", image: "/services/logo.jpg" },
