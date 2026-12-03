@@ -28,7 +28,7 @@ Ensure `data/` and `public/uploads/cms/` are writable on the VPS and survive dep
 ## Sections
 
 - **Статистика** — first-party pageviews + leads (site + Meta), sources, top paths
-- **Заявки** — CRM of site form leads (`data/leads`) merged with Meta Lead Ads (`data/meta-leads`); Telegram still sends as before
+- **Заявки** — CRM of site form leads (`data/leads`) merged with Meta Lead Ads (`data/meta-leads`); Telegram still sends as before; site forms also POST to `https://crm.zond.agency/api/intake` when `ZOND_CRM_INTAKE_KEY` is set
 - **Контент** — all registered pages/blocks uk/en/ru via `data/cms/content/**/*.json`
 - **Медіа** — upload to `/uploads/cms`, browse `/assets`, copy URL into content fields
 

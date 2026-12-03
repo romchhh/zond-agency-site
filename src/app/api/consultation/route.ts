@@ -6,6 +6,7 @@ import {
   isValidEmail,
   telegramHandle,
 } from "@/lib/input-masks";
+import { isCrmIntakeConfigured, sendSiteLeadToCrm } from "@/lib/crm-intake";
 import { isHoneypotTrap, LEAD_SOURCE_FIELDS } from "@/lib/lead";
 import { writeSiteLead } from "@/lib/leads/store";
 import { sendTelegramMessage } from "@/lib/telegram";
@@ -190,6 +191,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 502 });
   }
 
+  let crmEventId: string | undefined;
+  let crmDealId: string | undefined;
+  if (isCrmIntakeConfigured()) {
+    const crm = await sendSiteLeadToCrm({
+      name,
+      contact,
+      email: email || undefined,
+      interest: interest || undefined,
+      locale,
+      page_url: payload.page_url,
+      utm_source: payload.utm_source,
+      utm_medium: payload.utm_medium,
+      utm_campaign: payload.utm_campaign,
+      utm_term: payload.utm_term,
+      utm_content: payload.utm_content,
+      gclid: payload.gclid,
+    });
+    crmEventId = crm.eventId;
+    if (!crm.ok) {
+      console.error("consultation: CRM intake failed", crm.status, crm.error, crm.data);
+      return NextResponse.json({ ok: false }, { status: crm.status === 429 ? 429 : 502 });
+    }
+    crmDealId = crm.dealId;
+  }
+
   try {
     await writeSiteLead({
       name,
@@ -205,6 +231,8 @@ export async function POST(request: Request) {
       gclid: payload.gclid,
       page_url: payload.page_url,
       telegramMessageId: telegram.messageId,
+      crmEventId,
+      crmDealId,
     });
   } catch (error) {
     console.error("consultation: failed to persist lead", error);

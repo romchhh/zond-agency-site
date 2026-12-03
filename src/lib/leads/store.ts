@@ -21,6 +21,8 @@ export type SiteLeadRecord = {
   page_url?: string;
   read: boolean;
   telegramMessageId?: number;
+  crmEventId?: string;
+  crmDealId?: string;
 };
 
 function storeDir(): string {
@@ -66,6 +68,8 @@ export async function writeSiteLead(
     page_url: input.page_url,
     read: input.read ?? false,
     telegramMessageId: input.telegramMessageId,
+    crmEventId: input.crmEventId,
+    crmDealId: input.crmDealId,
   };
   const file = recordPath(record.id);
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
