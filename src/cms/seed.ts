@@ -128,7 +128,8 @@ function pickCaseLocaleFields(item: CaseItem) {
   };
 }
 
-function buildCaseBodyDoc(slug: string) {
+/** Build cases/body/{slug} from TypeScript catalogs (used by seed + empty-server bootstrap). */
+export function buildCaseBodyDoc(slug: string) {
   const sharedSource =
     caseCatalogs.uk.find((item) => item.slug === slug) ??
     caseCatalogs.en.find((item) => item.slug === slug);

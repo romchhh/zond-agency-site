@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdminContentEditor } from "@/components/admin/AdminContentEditor";
 import { getCmsDocMeta } from "@/cms/registry";
-import { readCmsDoc } from "@/cms/store";
+import { buildCaseBodyDoc } from "@/cms/seed";
+import { readCmsDoc, writeCmsDoc } from "@/cms/store";
 import { locales, type Locale } from "@/i18n/config";
 import type { BlogPost } from "@/i18n/blog/types";
 
@@ -18,6 +19,25 @@ async function loadBlogBodyFromCatalogs(slug: string) {
   return body;
 }
 
+/** CMS JSON is gitignored — empty on fresh deploy. Bootstrap from code once. */
+async function bootstrapMissingDoc(id: string): Promise<unknown | null> {
+  if (id.startsWith("cases/body/")) {
+    const slug = id.slice("cases/body/".length);
+    const fromCode = buildCaseBodyDoc(slug);
+    if (!fromCode) return null;
+    await writeCmsDoc(id, fromCode);
+    return fromCode;
+  }
+  if (id.startsWith("blog/body/")) {
+    const slug = id.slice("blog/body/".length);
+    const fromCatalogs = await loadBlogBodyFromCatalogs(slug);
+    if (!fromCatalogs || !Object.keys(fromCatalogs).length) return null;
+    await writeCmsDoc(id, fromCatalogs);
+    return fromCatalogs;
+  }
+  return null;
+}
+
 export default async function AdminContentDocPage({
   params,
 }: {
@@ -29,9 +49,8 @@ export default async function AdminContentDocPage({
   if (!meta) notFound();
 
   let data = await readCmsDoc(id);
-  if (!data && id.startsWith("blog/body/")) {
-    const slug = id.slice("blog/body/".length);
-    data = await loadBlogBodyFromCatalogs(slug);
+  if (!data) {
+    data = await bootstrapMissingDoc(id);
   }
 
   return (
