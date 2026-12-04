@@ -166,8 +166,65 @@
 }
 
 .case-visual-page.visual.balanced .image-button:hover img,
-.case-visual-page.visual.balanced .image-button:hover .case-visual-hero-video {
+.case-visual-page.visual.balanced .image-button:hover .case-visual-hero-video,
+.case-visual-page.visual.balanced .image-button:hover .case-visual-gallery-video {
   transform: scale(1.015);
+}
+
+/*
+ * Gallery grid stays photo-sized. Video must not invent a taller frame —
+ * it fills the same cell (cover), matching the sibling photo / --photo-ratio.
+ */
+.case-visual-page.visual.balanced .gallery.pair,
+.case-visual-page.visual.balanced .gallery.triple {
+  align-items: stretch;
+}
+
+.case-visual-page.visual.balanced .gallery.pair > .media,
+.case-visual-page.visual.balanced .gallery.triple > .media {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.case-visual-page.visual.balanced .gallery.pair .image-button,
+.case-visual-page.visual.balanced .gallery.triple .image-button {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.case-visual-page.visual.balanced .gallery .image-button:has(.case-visual-gallery-video),
+.case-visual-page.visual.balanced .gallery .image-button:has(video),
+.case-visual-page.visual.balanced .media.wide .image-button:has(.case-visual-gallery-video),
+.case-visual-page.visual.balanced .media.wide .image-button:has(video) {
+  /* Alone / video-only: keep a stable frame; with a photo sibling, stretch wins. */
+  aspect-ratio: var(--photo-ratio, 16 / 9);
+}
+
+.case-visual-page.visual.balanced .gallery.pair:has(img) .image-button:has(.case-visual-gallery-video),
+.case-visual-page.visual.balanced .gallery.pair:has(img) .image-button:has(video),
+.case-visual-page.visual.balanced .gallery.triple:has(img) .image-button:has(.case-visual-gallery-video),
+.case-visual-page.visual.balanced .gallery.triple:has(img) .image-button:has(video) {
+  aspect-ratio: auto;
+  height: 100%;
+}
+
+.case-visual-page.visual.balanced .gallery .case-visual-gallery-video,
+.case-visual-page.visual.balanced .gallery .image-button video,
+.case-visual-page.visual.balanced .media.wide .case-visual-gallery-video,
+.case-visual-page.visual.balanced .media.wide .image-button video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.5s ease;
 }
 
 .case-visual-page.visual.balanced .media figcaption {
