@@ -6,10 +6,24 @@ export type CaseHeroMedia = {
 
 const MEDIA_TAG_RE = /\[(IMG|VID):\s*(.+?)\]/g;
 const COVER_RE = /01_cover/i;
+const VIDEO_EXT_RE = /\.(mp4|webm)($|\?|#)/i;
 
 export function caseMediaSrc(path: string): string {
   if (path.startsWith("/") || path.startsWith("http")) return path;
   return `/assets/cases/${path.replace(/^media\//, "")}`;
+}
+
+export function isCaseHeroVideoSrc(src: string): boolean {
+  return VIDEO_EXT_RE.test(src);
+}
+
+function heroFromSrc(pathOrUrl: string): CaseHeroMedia {
+  const src = caseMediaSrc(pathOrUrl.trim());
+  return {
+    kind: isCaseHeroVideoSrc(src) ? "vid" : "img",
+    path: pathOrUrl.trim(),
+    src,
+  };
 }
 
 function isCoverMedia(path: string): boolean {
@@ -48,8 +62,10 @@ export function extractCaseHeroMedia(body: string): {
   }
 
   const path = heroMatch[2];
+  // Extension wins over tag — admin may store [IMG: …/cover.mp4].
+  const taggedVid = heroMatch[1] === "VID" || isCaseHeroVideoSrc(path);
   const hero: CaseHeroMedia = {
-    kind: heroMatch[1] === "VID" ? "vid" : "img",
+    kind: taggedVid ? "vid" : "img",
     path,
     src: caseMediaSrc(path),
   };
@@ -58,6 +74,51 @@ export function extractCaseHeroMedia(body: string): {
     hero,
     body: removeMediaTag(body, path),
   };
+}
+
+type CaseCoverLike = {
+  cover?: string;
+  listCover?: string;
+  media?: string[];
+};
+
+/**
+ * Page banner (= admin "cover"): image or video.
+ * Falls back to first suitable body media tag when cover is empty.
+ */
+export function resolveCasePageHero(
+  caseItem: CaseCoverLike,
+  body: string,
+): { hero: CaseHeroMedia | null; body: string } {
+  const cover = caseItem.cover?.trim();
+  if (cover) {
+    return {
+      hero: heroFromSrc(cover),
+      // Keep body media intact — cover is the dedicated page banner field.
+      body: cleanCaseBody(body),
+    };
+  }
+  return extractCaseHeroMedia(body);
+}
+
+/** Still frame under a video banner (listCover image, else first non-video media). */
+export function resolveCaseHeroPoster(caseItem: CaseCoverLike, hero: CaseHeroMedia | null): string | undefined {
+  if (!hero || hero.kind !== "vid") return undefined;
+
+  const candidates = [
+    caseItem.listCover,
+    caseItem.cover,
+    ...(caseItem.media ?? []).map((path) => caseMediaSrc(path)),
+  ];
+
+  for (const candidate of candidates) {
+    const src = candidate?.trim();
+    if (!src || isCaseHeroVideoSrc(src)) continue;
+    // Don't use the video URL itself as poster.
+    if (caseMediaSrc(src) === hero.src) continue;
+    return caseMediaSrc(src);
+  }
+  return undefined;
 }
 
 export function isAnimatedCaseMedia(src: string): boolean {

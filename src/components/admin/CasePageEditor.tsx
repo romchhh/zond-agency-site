@@ -301,7 +301,7 @@ export function CasePageEditor({ value, onChange }: Props) {
     <AdminPageEditorShell locale={locale} onLocaleChange={setLocale}>
       <AdminEditorSection
         title="Обкладинки"
-        description="Спільні для всіх мов. Картка — listCover, сторінка — cover."
+        description="Спільні для всіх мов. Картка — listCover (фото/відео). Банер сторінки кейсу — cover (теж може бути відео)."
       >
         <div className="admin-case-covers">
           <AdminMediaField
@@ -310,7 +310,7 @@ export function CasePageEditor({ value, onChange }: Props) {
             onChange={(listCover) => patchShared({ listCover })}
           />
           <AdminMediaField
-            label="Сторінка / poster (cover)"
+            label="Банер сторінки (cover) — фото або відео"
             value={shared.cover ?? ""}
             onChange={(cover) => patchShared({ cover })}
           />

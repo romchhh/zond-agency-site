@@ -21,9 +21,9 @@ import {
 } from "@/lib/case-visual";
 import { caseThemeStyle, resolveCaseTheme } from "@/lib/case-theme";
 import {
-  caseMediaSrc,
   ensureCaseBodyMedia,
-  extractCaseHeroMedia,
+  resolveCaseHeroPoster,
+  resolveCasePageHero,
 } from "@/lib/case-content";
 import { caseImageDefaultSrc, isCaseGif } from "@/lib/case-image";
 import Link from "next/link";
@@ -51,7 +51,8 @@ export default function CasePostPage({
   const preparedBody = ensureCaseBodyMedia(caseItem.body, caseItem.media ?? [], {
     skipMissingAppend: Boolean(caseItem.blocks?.length),
   });
-  const { hero, body } = extractCaseHeroMedia(preparedBody);
+  const { hero, body } = resolveCasePageHero(caseItem, preparedBody);
+  const heroPoster = resolveCaseHeroPoster(caseItem, hero);
   const blocks = buildCaseVisualBlocks(caseItem, body, locale, hero?.src ?? null);
   const serviceTag =
     getCaseServiceTag(caseItem.slug, locale) ?? caseItem.serviceTag;
@@ -142,11 +143,7 @@ export default function CasePostPage({
                   hero={hero}
                   title={caseItem.title}
                   caption={heroCaption}
-                  poster={
-                    caseItem.cover && !/\.(mp4|webm)($|\?|#)/i.test(caseItem.cover)
-                      ? caseItem.cover
-                      : undefined
-                  }
+                  poster={heroPoster}
                 />
               ) : null}
             </section>

@@ -34,8 +34,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  cover: "Cover (сторінка кейсу / poster для відео)",
-  listCover: "List Cover (картка на головній і /projects)",
+  cover: "Cover (банер сторінки кейсу — фото або відео)",
+  listCover: "List Cover (картка на головній і /cases — фото або відео)",
   cardDescription: "Короткий опис на картці",
   shared: "Shared (спільне для всіх мов)",
   media: "Галерея медіа",

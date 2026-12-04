@@ -107,7 +107,8 @@ export function AdminCaseCovers({ initialItems }: Props) {
         <p style={{ margin: 0 }}>
           На <strong>картках кейсів</strong> (головна, /projects) показується{" "}
           <code>listCover</code>. Якщо його немає — береться <code>cover</code>.
-          Поле <code>cover</code> також йде як poster для відео і як обкладинка сторінки кейсу.
+          Поле <code>cover</code> — банер сторінки кейсу (фото або відео). Якщо банер — відео,
+          для poster на картці краще лишити окреме фото в <code>listCover</code> або навпаки.
         </p>
       </div>
 
