@@ -16,8 +16,8 @@ export default async function AdminContentPage() {
     <>
       <h1 className="admin-page-title">Контент</h1>
       <p className="admin-page-lead">
-        Головна, послуги, кейси й блог — тексти й фото трьома мовами. Відкрийте картку → редагуйте →
-        збережіть.
+        Відкрийте сторінку → мова зверху → блоки як на сайті. Медіа спільні для всіх мов, тексти —
+        окремо. Збережіть і оновіть сайт.
       </p>
       <AdminContentList docs={docs} />
     </>

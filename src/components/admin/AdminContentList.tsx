@@ -20,7 +20,6 @@ type PageCard = {
   subtitle?: string;
   href: string;
   previewPath?: string;
-  seeded: boolean;
   badges?: string[];
   secondary?: Array<{ label: string; href: string }>;
 };
@@ -35,26 +34,26 @@ const SECTIONS: Array<{
   {
     id: "home",
     label: "Головна",
-    hint: "Тексти головної, SEO та клієнти — трьома мовами",
+    hint: "Редагуйте головну як на сайті — тексти по мовах, медіа спільні",
   },
   {
     id: "services",
     label: "Послуги",
-    hint: "Сторінки послуг: тексти, фото, блоки UK / EN / RU",
+    hint: "Сторінки послуг у тому ж порядку, що на сайті",
     createType: "service",
     createLabel: "+ Нова послуга",
   },
   {
     id: "cases",
     label: "Кейси",
-    hint: "Проєкти: обкладинки, галерея, підписи, контент",
+    hint: "Проєкти: обкладинки, галерея, тексти UK / EN / RU",
     createType: "case",
     createLabel: "+ Новий кейс",
   },
   {
     id: "blog",
     label: "Блог",
-    hint: "Статті блогу трьома мовами",
+    hint: "Статті: обкладинка спільна, тексти по мовах",
     createType: "blog",
     createLabel: "+ Нова стаття",
   },
@@ -93,58 +92,34 @@ function humanSlug(slug: string): string {
 }
 
 function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
-  const byId = new Map(docs.map((doc) => [doc.id, doc]));
-
   if (section === "home") {
-    const cards: PageCard[] = [
+    return [
       {
         key: "home-ui",
-        title: "Головна — тексти і UI",
-        subtitle: "Словник: навігація, hero, форми, футер",
+        title: "Головна сторінка",
+        subtitle: "Hero, послуги, команда, CTA, SEO",
         href: "/admin/content/dictionary/uk",
         previewPath: "/",
-        seeded: Boolean(byId.get("dictionary/uk")?.seeded),
-        badges: ["UK", "EN", "RU"],
-        secondary: [
-          { label: "UK", href: "/admin/content/dictionary/uk" },
-          { label: "EN", href: "/admin/content/dictionary/en" },
-          { label: "RU", href: "/admin/content/dictionary/ru" },
-        ],
-      },
-      {
-        key: "home-seo",
-        title: "SEO блоки головної",
-        subtitle: "home-seo",
-        href: "/admin/content/home-seo",
-        previewPath: "/",
-        seeded: Boolean(byId.get("home-seo")?.seeded),
+        badges: ["UK · EN · RU"],
       },
       {
         key: "clients",
         title: "Клієнти (логотипи)",
-        subtitle: "clients",
         href: "/admin/content/clients",
         previewPath: "/",
-        seeded: Boolean(byId.get("clients")?.seeded),
       },
       {
         key: "contact",
         title: "Контакти",
-        subtitle: "Meta і тексти сторінки контактів",
         href: "/admin/content/contact/meta",
         previewPath: "/contact",
-        seeded: Boolean(byId.get("contact/meta")?.seeded),
         badges: ["UK · EN · RU"],
       },
     ];
-    return cards;
   }
 
   if (section === "services") {
-    const serviceMap = new Map<
-      string,
-      { page?: DocRow; seo?: DocRow; text?: DocRow }
-    >();
+    const serviceMap = new Map<string, { page?: DocRow; seo?: DocRow; text?: DocRow }>();
 
     for (const doc of docs) {
       const heavy = doc.id.match(/^services\/([^/]+)\/(page|seo)$/);
@@ -169,52 +144,40 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
       .sort(([a], [b]) => humanSlug(a).localeCompare(humanSlug(b), "uk"))
       .map(([slug, row]) => {
         const main = row.page ?? row.text!;
-        const seeded = Boolean(main?.seeded);
         const secondary: PageCard["secondary"] = [];
-        if (row.page) secondary.push({ label: "Контент", href: `/admin/content/${row.page.id}` });
         if (row.seo) secondary.push({ label: "SEO", href: `/admin/content/${row.seo.id}` });
-        if (row.text && !row.page) {
-          secondary.push({ label: "Контент", href: `/admin/content/${row.text.id}` });
-        }
         return {
           key: slug,
           title: humanSlug(slug),
           subtitle: `/services/${slug}`,
           href: `/admin/content/${main.id}`,
           previewPath: `/services/${slug}`,
-          seeded,
-          badges: row.page ? ["UK · EN · RU"] : ["text"],
+          badges: ["UK · EN · RU"],
           secondary,
         };
       });
 
-    const settings: PageCard[] = [
+    cards.push(
       {
         key: "services-titles",
         title: "Назви послуг",
-        subtitle: "services/titles",
         href: "/admin/content/services/titles",
-        seeded: Boolean(byId.get("services/titles")?.seeded),
         badges: ["UK · EN · RU"],
       },
       {
         key: "services-index",
         title: "Меню послуг",
-        subtitle: "services/index",
         href: "/admin/content/services/index",
         previewPath: "/services",
-        seeded: Boolean(byId.get("services/index")?.seeded),
       },
       {
         key: "services-about",
         title: "Блок About на послугах",
-        subtitle: "services/about",
         href: "/admin/content/services/about",
-        seeded: Boolean(byId.get("services/about")?.seeded),
       },
-    ];
+    );
 
-    return [...cards, ...settings];
+    return cards;
   }
 
   if (section === "cases") {
@@ -230,7 +193,6 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
         subtitle: `/projects/${slug}`,
         href: `/admin/content/${doc.id}`,
         previewPath: doc.previewPath,
-        seeded: doc.seeded,
         badges: ["UK · EN · RU"],
         secondary: [{ label: "Обкладинки", href: "/admin/covers" }],
       };
@@ -240,38 +202,19 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
       {
         key: "cases-published",
         title: "Порядок кейсів",
-        subtitle: "Опубліковані slug",
         href: "/admin/content/cases/published",
         previewPath: "/projects",
-        seeded: Boolean(byId.get("cases/published")?.seeded),
       },
       {
         key: "cases-covers",
         title: "Обкладинки (швидко)",
-        subtitle: "listCover / cover для всіх кейсів",
         href: "/admin/covers",
-        seeded: true,
-      },
-      {
-        key: "cases-catalog-uk",
-        title: "Каталог кейсів",
-        subtitle: "Повний каталог з галереями",
-        href: "/admin/content/cases/catalog/uk",
-        previewPath: "/projects",
-        seeded: Boolean(byId.get("cases/catalog/uk")?.seeded),
-        badges: ["UK"],
-        secondary: [
-          { label: "UK", href: "/admin/content/cases/catalog/uk" },
-          { label: "EN", href: "/admin/content/cases/catalog/en" },
-          { label: "RU", href: "/admin/content/cases/catalog/ru" },
-        ],
       },
     );
 
     return cards;
   }
 
-  // blog
   const posts = docs
     .filter((doc) => doc.id.startsWith("blog/body/"))
     .sort((a, b) => a.title.localeCompare(b.title, "uk"));
@@ -284,7 +227,6 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
       subtitle: `/blog/${slug}`,
       href: `/admin/content/${doc.id}`,
       previewPath: doc.previewPath,
-      seeded: doc.seeded,
       badges: ["UK · EN · RU"],
     };
   });
@@ -292,10 +234,8 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
   cards.push({
     key: "blog-meta",
     title: "Meta індексу блогу",
-    subtitle: "blog/meta",
     href: "/admin/content/blog/meta",
     previewPath: "/blog",
-    seeded: Boolean(byId.get("blog/meta")?.seeded),
     badges: ["UK · EN · RU"],
   });
 
@@ -305,8 +245,6 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
 export function AdminContentList({ docs }: Props) {
   const [section, setSection] = useState<SectionId>("services");
   const [query, setQuery] = useState("");
-  const [seeding, setSeeding] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   const active = SECTIONS.find((item) => item.id === section)!;
   const cards = useMemo(() => {
@@ -320,29 +258,6 @@ export function AdminContentList({ docs }: Props) {
         card.key.toLowerCase().includes(q),
     );
   }, [docs, section, query]);
-
-  async function seed() {
-    setSeeding(true);
-    setMessage(null);
-    try {
-      const response = await fetch("/api/admin/cms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "seed" }),
-      });
-      const json = (await response.json()) as { ok?: boolean; count?: number };
-      if (!response.ok || !json.ok) {
-        setMessage("Seed не вдався");
-        return;
-      }
-      setMessage(`Засіяно документів: ${json.count ?? 0}`);
-      window.location.reload();
-    } catch {
-      setMessage("Помилка мережі під час seed");
-    } finally {
-      setSeeding(false);
-    }
-  }
 
   return (
     <>
@@ -376,9 +291,6 @@ export function AdminContentList({ docs }: Props) {
               lockType
             />
           ) : null}
-          <button type="button" className="admin-btn admin-btn-secondary" disabled={seeding} onClick={seed}>
-            {seeding ? "Seed…" : "Засіяти з коду"}
-          </button>
         </div>
       </div>
 
@@ -391,8 +303,6 @@ export function AdminContentList({ docs }: Props) {
         />
       </div>
 
-      {message ? <p className="admin-toast">{message}</p> : null}
-
       <div className="admin-page-grid">
         {cards.map((card) => (
           <article key={card.key} className="admin-page-card">
@@ -403,16 +313,6 @@ export function AdminContentList({ docs }: Props) {
                 </h3>
                 {card.subtitle ? <p className="admin-muted">{card.subtitle}</p> : null}
               </div>
-              <span
-                className={`admin-badge${card.seeded ? "" : ""}`}
-                style={
-                  card.seeded
-                    ? { background: "rgba(16,185,129,.12)", color: "#047857" }
-                    : undefined
-                }
-              >
-                {card.seeded ? "ok" : "no seed"}
-              </span>
             </div>
 
             {card.badges?.length ? (
@@ -440,7 +340,11 @@ export function AdminContentList({ docs }: Props) {
                 </a>
               ) : null}
               {card.secondary?.map((item) => (
-                <Link key={item.href + item.label} className="admin-btn admin-btn-secondary" href={item.href}>
+                <Link
+                  key={item.href + item.label}
+                  className="admin-btn admin-btn-secondary"
+                  href={item.href}
+                >
                   {item.label}
                 </Link>
               ))}

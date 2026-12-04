@@ -1304,3 +1304,70 @@
   border-color: var(--accent);
   background: rgba(255, 113, 0, 0.06);
 }
+
+.admin-page-editor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.admin-editor-section {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+}
+
+.admin-editor-section-head {
+  padding: 16px 18px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-editor-section-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.admin-editor-section-head p {
+  margin: 6px 0 0;
+}
+
+.admin-editor-section-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-editor-block-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.admin-editor-block-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.admin-media-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-media-tile .admin-vis-field {
+  margin: 0;
+}

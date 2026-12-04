@@ -3,10 +3,11 @@ import { createCmsPage } from "@/cms/create-page";
 import type { CreatePageType } from "@/cms/page-types";
 import { getCmsDocMeta, getCmsRegistry } from "@/cms/registry";
 import { seedCmsFromCode } from "@/cms/seed";
-import { listCmsDocIds, readCmsDoc, writeCmsDoc } from "@/cms/store";
+import { listCmsDocIds, readCmsDoc, readMediaVersion, writeCmsDoc } from "@/cms/store";
 import { syncBlogBodyIntoCatalogs } from "@/cms/sync-blog-catalogs";
 import { syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
 import { applyBodyDocMediaEdits, applyCaseMediaEdits } from "@/lib/admin/media-captions";
+import { fanOutBlogBodyMedia, fanOutLocaleMapMedia } from "@/lib/admin/sync-shared-media";
 import { adminJson, requireAdminSession } from "@/lib/admin/http";
 import type { Locale } from "@/i18n/config";
 import type { CaseItem } from "@/i18n/cases/types";
@@ -88,6 +89,14 @@ export async function PUT(request: Request) {
     data = applyBodyDocMediaEdits(prev, data);
   }
 
+  if (id.match(/^services\/[^/]+\/page$/) || id.startsWith("text-services/")) {
+    data = fanOutLocaleMapMedia(data, "uk");
+  }
+
+  if (id.startsWith("blog/body/")) {
+    data = fanOutBlogBodyMedia(data, "uk");
+  }
+
   await writeCmsDoc(id, data);
 
   if (id.startsWith("cases/body/")) {
@@ -105,11 +114,11 @@ export async function PUT(request: Request) {
 
   if (id.startsWith("blog/body/")) {
     const slug = id.slice("blog/body/".length);
-    await syncBlogBodyIntoCatalogs(slug, body.data as never);
+    await syncBlogBodyIntoCatalogs(slug, data as never);
   }
 
   bustPublicCache();
-  return adminJson({ ok: true });
+  return adminJson({ ok: true, mediaVersion: readMediaVersion() });
 }
 
 export async function POST(request: Request) {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { AdminMediaPreview } from "@/components/admin/AdminMediaPreview";
+import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import type { MediaItem } from "@/lib/admin/media";
 
 type Props = {
@@ -8,6 +10,7 @@ type Props = {
 };
 
 export function AdminMediaLibrary({ initialItems }: Props) {
+  const setMediaVersion = useSetMediaVersion();
   const [items, setItems] = useState(initialItems);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
@@ -51,8 +54,13 @@ export function AdminMediaLibrary({ initialItems }: Props) {
         const form = new FormData();
         form.set("file", file);
         const response = await fetch("/api/admin/media", { method: "POST", body: form });
-        const json = (await response.json()) as { ok?: boolean; item?: MediaItem };
+        const json = (await response.json()) as {
+          ok?: boolean;
+          item?: MediaItem;
+          mediaVersion?: string;
+        };
         if (response.ok && json.item) {
+          if (json.mediaVersion) setMediaVersion(json.mediaVersion);
           setItems((prev) => [json.item!, ...prev]);
           okCount += 1;
         }
@@ -176,15 +184,9 @@ export function AdminMediaLibrary({ initialItems }: Props) {
 
       <div className="admin-media-grid">
         {filtered.map((item) => {
-          const isVideo = /\.(mp4|webm)$/i.test(item.url);
           return (
             <figure key={item.url} className="admin-media-item">
-              {isVideo ? (
-                <video src={item.url} muted playsInline preload="metadata" />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.url} alt={item.name} loading="lazy" />
-              )}
+              <AdminMediaPreview value={item.url} />
               <figcaption>
                 <div className="admin-media-item-actions">
                   <button

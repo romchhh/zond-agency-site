@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AdminMediaPreview } from "@/components/admin/AdminMediaPreview";
+import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import type { MediaItem } from "@/lib/admin/media";
 
 type Props = {
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export function AdminMediaPicker({ open, title = "Обрати медіа", onClose, onSelect }: Props) {
+  const setMediaVersion = useSetMediaVersion();
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -73,8 +76,13 @@ export function AdminMediaPicker({ open, title = "Обрати медіа", onCl
         const form = new FormData();
         form.set("file", file);
         const response = await fetch("/api/admin/media", { method: "POST", body: form });
-        const json = (await response.json()) as { ok?: boolean; item?: MediaItem };
+        const json = (await response.json()) as {
+          ok?: boolean;
+          item?: MediaItem;
+          mediaVersion?: string;
+        };
         if (response.ok && json.item) {
+          if (json.mediaVersion) setMediaVersion(json.mediaVersion);
           setItems((prev) => [json.item!, ...prev]);
           if (files.length === 1) {
             onSelect(json.item.url);
@@ -172,29 +180,21 @@ export function AdminMediaPicker({ open, title = "Обрати медіа", onCl
         {loading ? <p className="admin-muted">Завантаження бібліотеки…</p> : null}
 
         <div className="admin-picker-grid">
-          {filtered.map((item) => {
-            const isVideo = /\.(mp4|webm)$/i.test(item.url);
-            return (
-              <button
-                key={item.url}
-                type="button"
-                className="admin-picker-item"
-                title={item.url}
-                onClick={() => {
-                  onSelect(item.url);
-                  onClose();
-                }}
-              >
-                {isVideo ? (
-                  <video src={item.url} muted playsInline preload="metadata" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.url} alt="" loading="lazy" />
-                )}
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
+          {filtered.map((item) => (
+            <button
+              key={item.url}
+              type="button"
+              className="admin-picker-item"
+              title={item.url}
+              onClick={() => {
+                onSelect(item.url);
+                onClose();
+              }}
+            >
+              <AdminMediaPreview value={item.url} />
+              <span>{item.name}</span>
+            </button>
+          ))}
         </div>
 
         {!loading && filtered.length === 0 ? (

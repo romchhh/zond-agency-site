@@ -203,7 +203,8 @@ export function getCmsRegistry(): CmsDocMeta[] {
       id: `cases/body/${slug}`,
       title: `Кейс: ${slug}`,
       group: "Кейси",
-      localeMap: true,
+      // shared + uk/en/ru buckets (not a pure localeMap root)
+      localeMap: false,
       previewPath: `/projects/${slug}`,
     });
   }
@@ -227,6 +228,10 @@ export function getCmsRegistry(): CmsDocMeta[] {
   const blogSlugs = new Set<string>();
   for (const id of diskIds) {
     if (id.startsWith("blog/body/")) blogSlugs.add(id.slice("blog/body/".length));
+  }
+  const blogCatalog = readCmsDocSync<Array<{ slug?: string }>>("blog/posts/uk") ?? [];
+  for (const post of blogCatalog) {
+    if (post.slug) blogSlugs.add(post.slug);
   }
   for (const slug of Array.from(blogSlugs).sort()) {
     docs.push({

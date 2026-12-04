@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AdminMediaPicker } from "@/components/admin/AdminMediaPicker";
+import { AdminMediaPreview } from "@/components/admin/AdminMediaPreview";
+import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import {
   applyCaptionToBlocks,
   applyCaseMediaEdits,
@@ -17,6 +19,8 @@ type Props = {
   localeMap?: boolean;
   /** CMS doc id, e.g. cases/catalog/uk — used for locale-aware captions. */
   docId?: string;
+  /** Hidden JSON escape hatch — only for ?dev=1 */
+  showAdvancedJson?: boolean;
   onChange: (next: unknown) => void;
 };
 
@@ -100,18 +104,6 @@ function looksLikeColor(key: string, value: string): boolean {
   );
 }
 
-function mediaSrc(value: string): string {
-  if (!value) return "";
-  if (value.startsWith("http") || value.startsWith("/")) return value;
-  if (value.startsWith("media/")) return `/assets/cases/${value.replace(/^media\//, "")}`;
-  if (value.startsWith("assets/")) return `/${value}`;
-  return value;
-}
-
-function isVideoSrc(value: string) {
-  return /\.(mp4|webm)($|\?|#)/i.test(value);
-}
-
 function cloneTemplate(sample: unknown): unknown {
   if (typeof sample === "string") return "";
   if (typeof sample === "number") return 0;
@@ -140,26 +132,23 @@ function isMediaStringList(value: unknown[]): value is string[] {
   return value.every((item) => typeof item === "string" && (item === "" || looksLikeMediaPath(item)));
 }
 
-async function uploadMediaFile(file: File): Promise<string | null> {
+async function uploadMediaFile(
+  file: File,
+): Promise<{ url: string; mediaVersion?: string } | null> {
   const form = new FormData();
   form.set("file", file);
   const response = await fetch("/api/admin/media", { method: "POST", body: form });
-  const json = (await response.json()) as { ok?: boolean; item?: { url: string } };
+  const json = (await response.json()) as {
+    ok?: boolean;
+    item?: { url: string };
+    mediaVersion?: string;
+  };
   if (!response.ok || !json.item?.url) return null;
-  return json.item.url;
+  return { url: json.item.url, mediaVersion: json.mediaVersion };
 }
 
 function MediaPreview({ value }: { value: string }) {
-  if (!value) {
-    return <span className="admin-muted">Немає файлу</span>;
-  }
-  if (isVideoSrc(value)) {
-    return <video src={mediaSrc(value)} muted playsInline preload="metadata" />;
-  }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={mediaSrc(value)} alt="" />
-  );
+  return <AdminMediaPreview value={value} />;
 }
 
 function MediaField({
@@ -173,18 +162,20 @@ function MediaField({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const setMediaVersion = useSetMediaVersion();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [showPath, setShowPath] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function applyFile(file: File | null | undefined) {
     if (!file) return;
     setBusy(true);
     try {
-      const url = await uploadMediaFile(file);
-      if (url) onChange(url);
+      const uploaded = await uploadMediaFile(file);
+      if (!uploaded) return;
+      if (uploaded.mediaVersion) setMediaVersion(uploaded.mediaVersion);
+      onChange(uploaded.url);
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -239,13 +230,6 @@ function MediaField({
               Очистити
             </button>
           ) : null}
-          <button
-            type="button"
-            className="admin-btn admin-btn-secondary"
-            onClick={() => setShowPath((v) => !v)}
-          >
-            {showPath ? "Сховати шлях" : "Шлях"}
-          </button>
         </div>
 
         <input
@@ -255,19 +239,6 @@ function MediaField({
           hidden
           onChange={(e) => void applyFile(e.target.files?.[0])}
         />
-
-        {showPath ? (
-          <input
-            className="admin-input"
-            value={value}
-            placeholder="/assets/... або media/..."
-            onChange={(e) => onChange(e.target.value)}
-          />
-        ) : value ? (
-          <code className="admin-vis-media-path" title={value}>
-            {value}
-          </code>
-        ) : null}
       </div>
 
       <AdminMediaPicker
@@ -310,6 +281,7 @@ function MediaListEditor({
   captions?: Record<string, LocalizedCaption>;
   onCaptionChange?: (src: string, locale: LocaleCode, caption: string) => void;
 }) {
+  const setMediaVersion = useSetMediaVersion();
   const [open, setOpen] = useState(true);
   const [pickerIndex, setPickerIndex] = useState<number | "add" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -327,8 +299,10 @@ function MediaListEditor({
     try {
       const urls: string[] = [];
       for (const file of list) {
-        const url = await uploadMediaFile(file);
-        if (url) urls.push(url);
+        const uploaded = await uploadMediaFile(file);
+        if (!uploaded) continue;
+        if (uploaded.mediaVersion) setMediaVersion(uploaded.mediaVersion);
+        urls.push(uploaded.url);
       }
       if (urls.length) onChange([...value, ...urls]);
     } finally {
@@ -982,7 +956,13 @@ function hasLocaleBuckets(value: unknown): value is Record<string, unknown> {
   return LOCALES.some((locale) => locale in value);
 }
 
-export function CmsVisualEditor({ value, localeMap, docId, onChange }: Props) {
+export function CmsVisualEditor({
+  value,
+  localeMap,
+  docId,
+  showAdvancedJson = false,
+  onChange,
+}: Props) {
   const [locale, setLocale] = useState<(typeof LOCALES)[number]>("uk");
   const [showRaw, setShowRaw] = useState(false);
 
@@ -1070,25 +1050,27 @@ export function CmsVisualEditor({ value, localeMap, docId, onChange }: Props) {
           }
         />
 
-        <details
-          className="admin-vis-advanced"
-          open={showRaw}
-          onToggle={(e) => setShowRaw((e.target as HTMLDetailsElement).open)}
-        >
-          <summary>Advanced JSON</summary>
-          <textarea
-            className="admin-textarea"
-            style={{ minHeight: 280, marginTop: 10 }}
-            value={JSON.stringify(root, null, 2)}
-            onChange={(e) => {
-              try {
-                onChange(JSON.parse(e.target.value));
-              } catch {
-                // ignore while typing
-              }
-            }}
-          />
-        </details>
+        {showAdvancedJson ? (
+          <details
+            className="admin-vis-advanced"
+            open={showRaw}
+            onToggle={(e) => setShowRaw((e.target as HTMLDetailsElement).open)}
+          >
+            <summary>Advanced JSON</summary>
+            <textarea
+              className="admin-textarea"
+              style={{ minHeight: 280, marginTop: 10 }}
+              value={JSON.stringify(root, null, 2)}
+              onChange={(e) => {
+                try {
+                  onChange(JSON.parse(e.target.value));
+                } catch {
+                  // ignore while typing
+                }
+              }}
+            />
+          </details>
+        ) : null}
       </div>
     </CatalogLocaleContext.Provider>
   );

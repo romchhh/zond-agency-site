@@ -1,3 +1,4 @@
+import { bumpMediaVersion } from "@/cms/store";
 import { adminJson, requireAdminSession } from "@/lib/admin/http";
 import { listMedia, saveUploadedMedia } from "@/lib/admin/media";
 
@@ -22,5 +23,6 @@ export async function POST(request: Request) {
   }
 
   const item = await saveUploadedMedia(file);
-  return adminJson({ ok: true, item });
+  const mediaVersion = bumpMediaVersion();
+  return adminJson({ ok: true, item, mediaVersion });
 }

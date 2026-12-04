@@ -1,25 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BlogPostEditor } from "@/components/admin/BlogPostEditor";
+import { CasePageEditor } from "@/components/admin/CasePageEditor";
 import { CmsVisualEditor } from "@/components/admin/CmsVisualEditor";
+import { HomeEditor } from "@/components/admin/HomeEditor";
+import { ServicePageEditor } from "@/components/admin/ServicePageEditor";
+import { SimpleSettingsEditor } from "@/components/admin/SimpleSettingsEditor";
+import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import type { CmsDocMeta } from "@/cms/registry";
 
 type Props = {
   meta: CmsDocMeta;
   initialData: unknown;
-  seeded: boolean;
 };
 
-export function AdminContentEditor({ meta, initialData, seeded }: Props) {
+function pickEditor(meta: CmsDocMeta) {
+  if (meta.id.startsWith("cases/body/")) return "case";
+  if (meta.id.match(/^services\/[^/]+\/page$/) || meta.id.startsWith("text-services/")) {
+    return "service";
+  }
+  if (meta.id.startsWith("blog/body/")) return "blog";
+  if (meta.id.startsWith("dictionary/")) return "home";
+  if (
+    meta.id === "cases/published" ||
+    meta.id === "blog/meta" ||
+    meta.id === "contact/meta" ||
+    meta.id === "services/titles" ||
+    meta.id === "services/index" ||
+    meta.id === "services/about" ||
+    meta.id.match(/^services\/[^/]+\/seo$/) ||
+    meta.id === "home-seo" ||
+    meta.id === "clients"
+  ) {
+    return "settings";
+  }
+  return "fallback";
+}
+
+export function AdminContentEditor({ meta, initialData }: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const setMediaVersion = useSetMediaVersion();
+  const showDevJson = searchParams.get("dev") === "1";
   const [data, setData] = useState<unknown>(initialData ?? {});
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const editorKind = pickEditor(meta);
+
+  useEffect(() => {
+    setData(initialData ?? {});
+    setDirty(false);
+  }, [meta.id, initialData]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -32,6 +69,12 @@ export function AdminContentEditor({ meta, initialData, seeded }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saving, dirty, data]);
+
+  function markDirty(next: unknown) {
+    setData(next);
+    setDirty(true);
+    setMessage(null);
+  }
 
   function save() {
     setSaving(true);
@@ -55,9 +98,13 @@ export function AdminContentEditor({ meta, initialData, seeded }: Props) {
     };
     xhr.onload = () => {
       setProgress(92);
-      let json: { ok?: boolean; error?: string } = {};
+      let json: { ok?: boolean; error?: string; mediaVersion?: string } = {};
       try {
-        json = JSON.parse(xhr.responseText) as { ok?: boolean; error?: string };
+        json = JSON.parse(xhr.responseText) as {
+          ok?: boolean;
+          error?: string;
+          mediaVersion?: string;
+        };
       } catch {
         json = {};
       }
@@ -67,9 +114,10 @@ export function AdminContentEditor({ meta, initialData, seeded }: Props) {
         setProgress(0);
         return;
       }
+      if (json.mediaVersion) setMediaVersion(json.mediaVersion);
       setProgress(100);
       setDirty(false);
-      setMessage("Збережено. На сайті медіа оновляться після оновлення сторінки.");
+      setMessage("Збережено. Медіа-кеш оновлено — оновіть сторінку сайту.");
       router.refresh();
       window.setTimeout(() => {
         setSaving(false);
@@ -83,7 +131,7 @@ export function AdminContentEditor({ meta, initialData, seeded }: Props) {
     <>
       <div className="admin-editor-top">
         <p className="admin-muted" style={{ margin: 0 }}>
-          <Link href="/admin/content">← Усі документи</Link>
+          <Link href="/admin/content">← Контент</Link>
           {meta.previewPath ? (
             <>
               {" · "}
@@ -92,46 +140,47 @@ export function AdminContentEditor({ meta, initialData, seeded }: Props) {
               </a>
             </>
           ) : null}
-          {" · "}
-          <code>{meta.id}</code>
-          {!seeded ? " · ще не засіяно з коду" : null}
         </p>
         {dirty ? <span className="admin-badge">не збережено</span> : null}
       </div>
 
-      {meta.description ? <p className="admin-page-lead">{meta.description}</p> : null}
-      {meta.id.startsWith("cases/body/") ? (
-        <div className="admin-toast">
-          Обкладинка картки = поле <code>Shared → List Cover</code>. Швидше змінити можна в{" "}
-          <Link href="/admin/covers">Обкладинки</Link>.
-        </div>
-      ) : null}
-      {meta.id.startsWith("cases/catalog/") ? (
-        <div className="admin-toast">
-          Відкрийте кейс → cover / listCover / галерея (підписи UK·EN·RU). Після збереження підписи
-          синхронізуються в усі мови.
-        </div>
-      ) : null}
-      {meta.id.match(/^services\/[^/]+\/page$/) ? (
-        <div className="admin-toast">
-          Вкладки UK / EN / RU зверху. Зображення міняйте через Бібліотека або Upload у полях image /
-          photo. Потім Зберегти.
-        </div>
-      ) : null}
       {error ? <p className="admin-error">{error}</p> : null}
       {message ? <p className="admin-toast">{message}</p> : null}
 
       <div className="admin-panel admin-panel--editor">
-        <CmsVisualEditor
-          value={data}
-          docId={meta.id}
-          localeMap={meta.localeMap}
-          onChange={(next) => {
-            setData(next);
-            setDirty(true);
-            setMessage(null);
-          }}
-        />
+        {editorKind === "case" ? (
+          <CasePageEditor value={data} onChange={markDirty} />
+        ) : null}
+        {editorKind === "service" ? (
+          <ServicePageEditor value={data} onChange={markDirty} />
+        ) : null}
+        {editorKind === "blog" ? (
+          <BlogPostEditor
+            value={data}
+            slugHint={meta.id.replace("blog/body/", "")}
+            onChange={markDirty}
+          />
+        ) : null}
+        {editorKind === "home" ? (
+          <HomeEditor value={data} localeDocId={meta.id} onChange={markDirty} />
+        ) : null}
+        {editorKind === "settings" ? (
+          <SimpleSettingsEditor
+            value={data}
+            docId={meta.id}
+            localeMap={meta.localeMap}
+            onChange={markDirty}
+          />
+        ) : null}
+        {editorKind === "fallback" ? (
+          <CmsVisualEditor
+            value={data}
+            docId={meta.id}
+            localeMap={meta.localeMap}
+            showAdvancedJson={showDevJson}
+            onChange={markDirty}
+          />
+        ) : null}
       </div>
 
       <div className="admin-sticky-actions">

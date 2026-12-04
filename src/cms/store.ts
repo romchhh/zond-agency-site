@@ -30,10 +30,13 @@ export function readMediaVersion(): string {
   }
 }
 
-function bumpMediaVersion(): void {
+/** Bump public media cache token (`?v=`) so replaced assets refresh on the site. */
+export function bumpMediaVersion(): string {
   const file = mediaVersionPath();
+  const next = String(Date.now());
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, String(Date.now()));
+  writeFileSync(file, next);
+  return next;
 }
 
 export function invalidateCmsCache(docId?: string): void {

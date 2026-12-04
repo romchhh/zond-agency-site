@@ -2,34 +2,24 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { AdminMediaPreview } from "@/components/admin/AdminMediaPreview";
+import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import type { CaseCoverRow } from "@/lib/admin/case-covers";
 import type { MediaItem } from "@/lib/admin/media";
 type Props = {
   initialItems: CaseCoverRow[];
 };
 
-function isVideo(src: string) {
-  return /\.(mp4|webm)($|\?|#)/i.test(src);
-}
-
 function Preview({ src, label }: { src: string; label: string }) {
   return (
     <div className="admin-cover-preview" aria-label={label}>
-      {src ? (
-        isVideo(src) ? (
-          <video src={src} autoPlay muted loop playsInline preload="auto" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="" />
-        )
-      ) : (
-        <span className="admin-muted">Немає файлу</span>
-      )}
+      <AdminMediaPreview value={src} />
     </div>
   );
 }
 
 export function AdminCaseCovers({ initialItems }: Props) {
+  const setMediaVersion = useSetMediaVersion();
   const [items, setItems] = useState(initialItems);
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -83,11 +73,16 @@ export function AdminCaseCovers({ initialItems }: Props) {
       const form = new FormData();
       form.set("file", file);
       const upload = await fetch("/api/admin/media", { method: "POST", body: form });
-      const uploaded = (await upload.json()) as { ok?: boolean; item?: MediaItem };
+      const uploaded = (await upload.json()) as {
+        ok?: boolean;
+        item?: MediaItem;
+        mediaVersion?: string;
+      };
       if (!upload.ok || !uploaded.item?.url) {
         setMessage("Upload не вдався");
         return;
       }
+      if (uploaded.mediaVersion) setMediaVersion(uploaded.mediaVersion);
       await save(slug, { [field]: uploaded.item.url });
     } catch {
       setMessage("Помилка upload");

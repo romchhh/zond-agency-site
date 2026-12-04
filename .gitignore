@@ -11,14 +11,17 @@ out
 *.tsbuildinfo
 :memory:.ses
 *.ses
-data/meta-leads/*
-!data/meta-leads/.gitkeep
-data/leads/*
-!data/leads/.gitkeep
-data/analytics/*
-!data/analytics/.gitkeep
-data/cms/content/**
+
+# Runtime DBs / content stores — never commit (admin edits live here)
+data/cms/**
+!data/cms/content/
 !data/cms/content/.gitkeep
 data/cms/media-version
+data/meta-leads/**
+!data/meta-leads/.gitkeep
+data/leads/**
+!data/leads/.gitkeep
+data/analytics/**
+!data/analytics/.gitkeep
 public/uploads/cms/**
 !public/uploads/cms/.gitkeep
