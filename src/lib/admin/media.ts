@@ -2,7 +2,10 @@ import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 
-const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "cms");
+/** Persistent uploads (survives deploy; served via /uploads/cms route). */
+export const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads", "cms");
+/** Legacy location from earlier builds — still listed & served. */
+export const LEGACY_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "cms");
 const ASSETS_DIR = path.join(process.cwd(), "public", "assets");
 
 export type MediaItem = {
@@ -11,7 +14,13 @@ export type MediaItem = {
   source: "upload" | "assets";
 };
 
-async function walkFiles(dir: string, baseUrl: string, source: MediaItem["source"], out: MediaItem[], depth = 0) {
+async function walkFiles(
+  dir: string,
+  baseUrl: string,
+  source: MediaItem["source"],
+  out: MediaItem[],
+  depth = 0,
+) {
   if (depth > 6) return;
   let entries;
   try {
@@ -37,9 +46,17 @@ async function walkFiles(dir: string, baseUrl: string, source: MediaItem["source
 
 export async function listMedia(limit = 5000): Promise<MediaItem[]> {
   const items: MediaItem[] = [];
-  await walkFiles(UPLOAD_DIR, "/uploads/cms", "upload", items);
+  const seen = new Set<string>();
+  for (const dir of [UPLOAD_DIR, LEGACY_UPLOAD_DIR]) {
+    const batch: MediaItem[] = [];
+    await walkFiles(dir, "/uploads/cms", "upload", batch);
+    for (const item of batch) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      items.push(item);
+    }
+  }
   await walkFiles(ASSETS_DIR, "/assets", "assets", items);
-  // Newest uploads first, then assets alphabetically by url.
   items.sort((a, b) => {
     if (a.source !== b.source) return a.source === "upload" ? -1 : 1;
     return b.url.localeCompare(a.url);
@@ -59,4 +76,18 @@ export async function saveUploadedMedia(file: File): Promise<MediaItem> {
     name,
     source: "upload",
   };
+}
+
+export function resolveUploadDiskPath(relativeParts: string[]): string | null {
+  if (!relativeParts.length) return null;
+  if (relativeParts.some((part) => !part || part === "." || part === ".." || part.includes("\0"))) {
+    return null;
+  }
+  for (const root of [UPLOAD_DIR, LEGACY_UPLOAD_DIR]) {
+    const candidate = path.resolve(root, ...relativeParts);
+    if (candidate === root || candidate.startsWith(`${root}${path.sep}`)) {
+      return candidate;
+    }
+  }
+  return null;
 }

@@ -17,10 +17,15 @@ export function isCaseGif(src: string): boolean {
  */
 export function isCasePassthroughMedia(src: string): boolean {
   return (
-    /\.(gif|svg)($|\?)/i.test(src) ||
+    /\.(gif|svg|mp4|webm)($|\?|#)/i.test(src) ||
     src.includes("/assets/cases/") ||
+    src.includes("/uploads/") ||
     src.startsWith("media/")
   );
+}
+
+export function isCaseVideoSrc(src: string): boolean {
+  return /\.(mp4|webm)($|\?|#)/i.test(src);
 }
 
 /** Next.js image optimizer URL for static assets under /public. */

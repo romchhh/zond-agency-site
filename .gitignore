@@ -25,3 +25,6 @@ data/analytics/**
 !data/analytics/.gitkeep
 public/uploads/cms/**
 !public/uploads/cms/.gitkeep
+data/uploads/**
+!data/uploads/cms/
+!data/uploads/cms/.gitkeep

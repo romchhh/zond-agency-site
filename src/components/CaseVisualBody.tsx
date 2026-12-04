@@ -2,6 +2,7 @@
 
 import { useArticleGallery } from "@/components/ArticleGallery";
 import { useMediaVersion } from "@/components/MediaVersionProvider";
+import LoopedVideo from "@/components/LoopedVideo";
 import { withMediaVersion } from "@/lib/media-version";
 import type { CaseVisualBlock, CaseVisualDeliverable, CaseVisualGalleryLayout } from "@/i18n/cases/types";
 import {
@@ -9,6 +10,7 @@ import {
   caseImageSizes,
   caseImageSrcSet,
   isCasePassthroughMedia,
+  isCaseVideoSrc,
   lightboxCaseImageUrl,
 } from "@/lib/case-image";
 import { preloadImage } from "@/lib/image-preload";
@@ -123,6 +125,7 @@ function CaseVisualMedia({
 }) {
   const gallery = useArticleGallery();
   const version = useMediaVersion();
+  const isVideo = isCaseVideoSrc(src);
   const shownSrc = withMediaVersion(
     isCasePassthroughMedia(src) ? src : caseImageDefaultSrc(src),
     version,
@@ -130,31 +133,37 @@ function CaseVisualMedia({
 
   return (
     <figure className={`media${wide ? " wide" : ""}`}>
-      <button
-        type="button"
-        className="image-button"
-        aria-label={caption ? `Збільшити: ${caption}` : "Збільшити зображення"}
-        onClick={() => gallery.openAt(imageIndex)}
-        onMouseEnter={() => {
-          if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
-        }}
-        onFocus={() => {
-          if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
-        }}
-      >
-        {/* Native img keeps case layout; srcset routes through Next image optimizer. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={shownSrc}
-          srcSet={caseImageSrcSet(src)}
-          sizes={caseImageSizes(wide)}
-          alt={caption ?? ""}
-          loading="lazy"
-          decoding="async"
-          fetchPriority="low"
-          draggable={false}
-        />
-      </button>
+      {isVideo ? (
+        <div className="image-button" aria-label={caption ?? "Відео"}>
+          <LoopedVideo className="case-visual-gallery-video" src={shownSrc} ariaLabel={caption} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="image-button"
+          aria-label={caption ? `Збільшити: ${caption}` : "Збільшити зображення"}
+          onClick={() => gallery.openAt(imageIndex)}
+          onMouseEnter={() => {
+            if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
+          }}
+          onFocus={() => {
+            if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
+          }}
+        >
+          {/* Native img keeps case layout; srcset routes through Next image optimizer. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={shownSrc}
+            srcSet={caseImageSrcSet(src)}
+            sizes={caseImageSizes(wide)}
+            alt={caption ?? ""}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+            draggable={false}
+          />
+        </button>
+      )}
       {caption ? <figcaption>{caption}</figcaption> : null}
     </figure>
   );
