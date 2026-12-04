@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import { PUBLISHED_CASE_SLUGS_FOR_CMS } from "@/cms/case-slugs";
+import { mergeCaseCatalogWithFallback } from "@/cms/integrity";
 import { readCmsDocSync } from "@/cms/store";
 import type { CaseItem } from "./types";
 import { getCaseCardDescription } from "./card-descriptions";
@@ -15,10 +16,9 @@ const casesByLocaleFallback: Record<Locale, CaseItem[]> = {
 };
 
 function casesByLocale(locale: Locale): CaseItem[] {
-  return (
-    readCmsDocSync<CaseItem[]>(`cases/catalog/${locale}`) ??
-    casesByLocaleFallback[locale]
-  );
+  const fallback = casesByLocaleFallback[locale];
+  const fromCms = readCmsDocSync<CaseItem[]>(`cases/catalog/${locale}`);
+  return mergeCaseCatalogWithFallback(fromCms, fallback);
 }
 
 /**

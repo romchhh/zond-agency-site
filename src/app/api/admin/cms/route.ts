@@ -2,8 +2,14 @@ import { revalidatePath } from "next/cache";
 import { createCmsPage } from "@/cms/create-page";
 import type { CreatePageType } from "@/cms/page-types";
 import { getCmsDocMeta, getCmsRegistry } from "@/cms/registry";
-import { seedCmsFromCode } from "@/cms/seed";
-import { listCmsDocIds, readCmsDoc, readMediaVersion, writeCmsDoc } from "@/cms/store";
+import { buildCaseBodyDoc, seedCmsFromCode } from "@/cms/seed";
+import {
+  bumpMediaVersion,
+  listCmsDocIds,
+  readCmsDoc,
+  readMediaVersion,
+  writeCmsDoc,
+} from "@/cms/store";
 import { syncBlogBodyIntoCatalogs } from "@/cms/sync-blog-catalogs";
 import { syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
 import { applyBodyDocMediaEdits, applyCaseMediaEdits } from "@/lib/admin/media-captions";
@@ -11,6 +17,16 @@ import { fanOutBlogBodyMedia, fanOutLocaleMapMedia } from "@/lib/admin/sync-shar
 import { adminJson, requireAdminSession } from "@/lib/admin/http";
 import type { Locale } from "@/i18n/config";
 import type { CaseItem } from "@/i18n/cases/types";
+
+/** Only bump when asset URLs may have changed — not on every catalog/text save (flicker). */
+function shouldBumpMediaOnSave(id: string): boolean {
+  return (
+    id.startsWith("cases/body/") ||
+    id.startsWith("blog/body/") ||
+    Boolean(id.match(/^services\/[^/]+\/page$/)) ||
+    id.startsWith("text-services/")
+  );
+}
 
 function bustPublicCache() {
   try {
@@ -47,7 +63,12 @@ export async function GET(request: Request) {
     return adminJson({ ok: false, error: "unknown_doc" }, { status: 404 });
   }
 
-  const data = await readCmsDoc(id);
+  let data = await readCmsDoc(id);
+  if (id.startsWith("cases/body/")) {
+    const { ensureCaseBody } = await import("@/cms/repair");
+    const slug = id.slice("cases/body/".length);
+    data = (await ensureCaseBody(slug)) ?? data;
+  }
   return adminJson({ ok: true, meta, data, seeded: data !== null });
 }
 
@@ -97,7 +118,40 @@ export async function PUT(request: Request) {
     data = fanOutBlogBodyMedia(data, "uk");
   }
 
-  await writeCmsDoc(id, data);
+  // Reject empty case body saves that would wipe content / catalogs.
+  if (id.startsWith("cases/body/")) {
+    const slug = id.slice("cases/body/".length);
+    const asRecord = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    const hasLocale =
+      (asRecord.uk && typeof asRecord.uk === "object") ||
+      (asRecord.en && typeof asRecord.en === "object") ||
+      (asRecord.ru && typeof asRecord.ru === "object");
+    if (!hasLocale) {
+      const recovered = buildCaseBodyDoc(slug);
+      if (!recovered) {
+        return adminJson({ ok: false, error: "empty_case_body" }, { status: 400 });
+      }
+      data = applyBodyDocMediaEdits(recovered, {
+        ...recovered,
+        shared: {
+          ...recovered.shared,
+          ...((asRecord.shared && typeof asRecord.shared === "object"
+            ? asRecord.shared
+            : {}) as object),
+        },
+      });
+    }
+  }
+
+  try {
+    await writeCmsDoc(id, data, { bumpMedia: false });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "write_failed";
+    if (message.startsWith("refusing_")) {
+      return adminJson({ ok: false, error: message }, { status: 409 });
+    }
+    throw error;
+  }
 
   if (id.startsWith("cases/body/")) {
     const slug = id.slice("cases/body/".length);
@@ -117,8 +171,9 @@ export async function PUT(request: Request) {
     await syncBlogBodyIntoCatalogs(slug, data as never);
   }
 
+  const mediaVersion = shouldBumpMediaOnSave(id) ? bumpMediaVersion() : readMediaVersion();
   bustPublicCache();
-  return adminJson({ ok: true, mediaVersion: readMediaVersion() });
+  return adminJson({ ok: true, mediaVersion });
 }
 
 export async function POST(request: Request) {
@@ -127,6 +182,7 @@ export async function POST(request: Request) {
 
   let body: {
     action?: string;
+    mode?: "fill-missing" | "force";
     type?: CreatePageType;
     slug?: string;
     titles?: Partial<Record<Locale, string>>;
@@ -137,8 +193,17 @@ export async function POST(request: Request) {
     // empty body ok for seed
   }
 
+  if (body.action === "repair") {
+    const { repairCmsStore } = await import("@/cms/repair");
+    const result = await repairCmsStore();
+    bustPublicCache();
+    return adminJson({ ok: true, ...result });
+  }
+
   if (!body.action || body.action === "seed") {
-    const result = await seedCmsFromCode();
+    const result = await seedCmsFromCode({
+      mode: body.mode === "force" ? "force" : "fill-missing",
+    });
     bustPublicCache();
     return adminJson({ ok: true, ...result });
   }

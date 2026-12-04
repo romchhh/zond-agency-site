@@ -1,10 +1,12 @@
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { destructiveWriteReason } from "@/cms/integrity";
 
 type CacheEntry = { mtimeMs: number; data: unknown };
 
 const cache = new Map<string, CacheEntry>();
+const MAX_BACKUPS_PER_DOC = 8;
 
 /**
  * Always under process.cwd()/data/cms/… so Turbopack scopes the FS trace.
@@ -16,9 +18,18 @@ export function cmsRootDir(): string {
   return path.join(process.cwd(), "data", "cms", leaf);
 }
 
+function backupsRoot(): string {
+  return path.join(process.cwd(), "data", "cms", "backups");
+}
+
 function docPath(docId: string): string {
   const safe = docId.replace(/[^a-zA-Z0-9/_-]/g, "_").replace(/\.\./g, "");
   return path.join(cmsRootDir(), `${safe}.json`);
+}
+
+function backupDirFor(docId: string): string {
+  const safe = docId.replace(/[^a-zA-Z0-9/_-]/g, "_").replace(/\.\./g, "");
+  return path.join(backupsRoot(), safe);
 }
 
 function mediaVersionPath(): string {
@@ -78,14 +89,69 @@ export async function readCmsDoc<T>(docId: string): Promise<T | null> {
   }
 }
 
-export async function writeCmsDoc(docId: string, data: unknown): Promise<void> {
+async function rotateBackups(dir: string): Promise<void> {
+  let entries;
+  try {
+    entries = await readdir(dir);
+  } catch {
+    return;
+  }
+  const files = entries.filter((name) => name.endsWith(".json")).sort().reverse();
+  for (const stale of files.slice(MAX_BACKUPS_PER_DOC)) {
+    try {
+      await unlink(path.join(dir, stale));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function backupExistingDoc(docId: string, file: string): Promise<void> {
+  if (!existsSync(file)) return;
+  const dir = backupDirFor(docId);
+  await mkdir(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const target = path.join(dir, `${stamp}.json`);
+  try {
+    await copyFile(file, target);
+    await rotateBackups(dir);
+  } catch (error) {
+    console.error("cms: backup failed", docId, error);
+  }
+}
+
+export type WriteCmsOptions = {
+  bumpMedia?: boolean;
+  /** Skip destructive-write guard (only for explicit force seed). */
+  allowDestructive?: boolean;
+  skipBackup?: boolean;
+};
+
+export async function writeCmsDoc(
+  docId: string,
+  data: unknown,
+  options?: WriteCmsOptions,
+): Promise<void> {
+  const previous = await readCmsDoc(docId);
+  if (!options?.allowDestructive) {
+    const reason = destructiveWriteReason(docId, previous, data);
+    if (reason) {
+      throw new Error(reason);
+    }
+  }
+
   const file = docPath(docId);
   await mkdir(path.dirname(file), { recursive: true });
+  if (!options?.skipBackup) {
+    await backupExistingDoc(docId, file);
+  }
+
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
   await rename(tmp, file);
   cache.set(docId, { mtimeMs: statSync(file).mtimeMs, data });
-  bumpMediaVersion();
+  // Catalog/text saves must not bust every image on the site (causes cover flicker).
+  if (options?.bumpMedia) bumpMediaVersion();
 }
 
 export async function listCmsDocIds(): Promise<string[]> {

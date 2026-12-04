@@ -1,6 +1,6 @@
 import { locales, type Locale } from "@/i18n/config";
 import { readCmsDoc, writeCmsDoc } from "@/cms/store";
-import { syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
+import { readCaseCatalog, syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
 import type { CaseItem } from "@/i18n/cases/types";
 import {
   applyLocalizedCaptionsToBlocks,
@@ -33,8 +33,7 @@ export async function syncCatalogMediaCaptions(
     if (!body || !isPlainObject(body)) {
       for (const locale of locales) {
         if (locale === sourceLocale) continue;
-        const sibling =
-          (await readCmsDoc<CaseItem[]>(`cases/catalog/${locale}`)) ?? [];
+        const sibling = await readCaseCatalog(locale);
         const index = sibling.findIndex((row) => row.slug === item.slug);
         if (index < 0) continue;
         const row = sibling[index]!;
@@ -43,7 +42,7 @@ export async function syncCatalogMediaCaptions(
           mediaCaptions: captions,
           blocks: applyLocalizedCaptionsToBlocks(row.blocks, captions, locale) as CaseItem["blocks"],
         };
-        await writeCmsDoc(`cases/catalog/${locale}`, sibling);
+        await writeCmsDoc(`cases/catalog/${locale}`, sibling, { bumpMedia: false });
       }
       continue;
     }
@@ -83,7 +82,7 @@ export async function syncCatalogMediaCaptions(
       };
     }
 
-    await writeCmsDoc(bodyId, nextBody);
+    await writeCmsDoc(bodyId, nextBody, { bumpMedia: false });
     await syncCaseBodyIntoCatalogs(item.slug, nextBody as never);
   }
 }

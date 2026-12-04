@@ -1,4 +1,5 @@
-import { writeCmsDoc } from "@/cms/store";
+import { cmsDocExists, readCmsDoc, writeCmsDoc } from "@/cms/store";
+import { isEmptyCmsPayload, isUsableCaseBody } from "@/cms/integrity";
 import { PUBLISHED_CASE_SLUGS_FOR_CMS } from "@/cms/case-slugs";
 import { locales, type Locale } from "@/i18n/config";
 
@@ -77,6 +78,10 @@ const caseCatalogs: Record<Locale, CaseItem[]> = {
   en: mergeCaseCatalog("en", casesUk, casesEn),
 };
 
+export function getCaseCatalogFallback(locale: Locale): CaseItem[] {
+  return caseCatalogs[locale].map((item) => ({ ...item }));
+}
+
 const blogPosts = {
   uk: postsUk,
   en: postsEn,
@@ -113,7 +118,17 @@ const heavyServices: Array<[string, unknown, Record<Locale, BrandingSeoContent>]
 
 export type CmsSeedResult = {
   written: string[];
+  skipped: string[];
   count: number;
+  mode: "fill-missing" | "force";
+};
+
+export type CmsSeedOptions = {
+  /**
+   * fill-missing (default): only create absent/corrupt docs — never wipe admin edits.
+   * force: overwrite everything from code (explicit reset only).
+   */
+  mode?: "fill-missing" | "force";
 };
 
 function pickCaseLocaleFields(item: CaseItem) {
@@ -153,11 +168,31 @@ export function buildCaseBodyDoc(slug: string) {
   };
 }
 
-export async function seedCmsFromCode(): Promise<CmsSeedResult> {
+export async function seedCmsFromCode(options?: CmsSeedOptions): Promise<CmsSeedResult> {
+  const mode = options?.mode ?? "fill-missing";
   const written: string[] = [];
+  const skipped: string[] = [];
+  const force = mode === "force";
 
   async function put(id: string, data: unknown) {
-    await writeCmsDoc(id, data);
+    if (!force) {
+      const existing = await readCmsDoc(id);
+      const healthyCase = id.startsWith("cases/body/") && isUsableCaseBody(existing);
+      const healthyOther =
+        !id.startsWith("cases/body/") && existing != null && !isEmptyCmsPayload(existing);
+      // Empty arrays (broken catalogs) may be filled from code.
+      const emptyArray = Array.isArray(existing) && existing.length === 0;
+      if (healthyCase || (healthyOther && !emptyArray)) {
+        skipped.push(id);
+        return;
+      }
+    }
+
+    await writeCmsDoc(id, data, {
+      bumpMedia: false,
+      allowDestructive: force,
+      skipBackup: !cmsDocExists(id),
+    });
     written.push(id);
   }
 
@@ -198,7 +233,12 @@ export async function seedCmsFromCode(): Promise<CmsSeedResult> {
   }
 
   await put("cases/published", [...PUBLISHED_CASE_SLUGS_FOR_CMS]);
-  await put("pages/index", []);
+  // Never wipe custom pages list with [] unless force / missing.
+  if (force || !cmsDocExists("pages/index")) {
+    await put("pages/index", []);
+  } else {
+    skipped.push("pages/index");
+  }
 
-  return { written, count: written.length };
+  return { written, skipped, count: written.length, mode };
 }

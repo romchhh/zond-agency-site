@@ -1,3 +1,4 @@
+import { buildCaseBodyDoc } from "@/cms/seed";
 import { readCmsDoc, writeCmsDoc } from "@/cms/store";
 import { syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
 import { getCases } from "@/i18n/cases";
@@ -25,6 +26,28 @@ type CaseBodyDoc = {
   [key: string]: unknown;
 };
 
+function isUsableBody(body: CaseBodyDoc | null | undefined): body is CaseBodyDoc {
+  if (!body || typeof body !== "object") return false;
+  const shared = body.shared;
+  if (!shared || typeof shared !== "object") return false;
+  const hasLocale =
+    Boolean(body.uk && typeof body.uk === "object") ||
+    Boolean(body.en && typeof body.en === "object") ||
+    Boolean(body.ru && typeof body.ru === "object");
+  return hasLocale;
+}
+
+async function loadCaseBody(slug: string): Promise<CaseBodyDoc> {
+  const existing = await readCmsDoc<CaseBodyDoc>(`cases/body/${slug}`);
+  if (isUsableBody(existing)) return existing;
+  const fromCode = buildCaseBodyDoc(slug);
+  if (fromCode) return fromCode as CaseBodyDoc;
+  return {
+    shared: { slug, cover: "", listCover: "", media: [], theme: { accent: "#ff7100" } },
+    uk: { title: slug },
+  };
+}
+
 export async function listCaseCoverRows(): Promise<CaseCoverRow[]> {
   const cases = getCases("uk");
   return cases.map((item) => ({
@@ -41,25 +64,32 @@ export async function updateCaseCovers(
   input: { cover?: string; listCover?: string },
 ): Promise<CaseCoverRow> {
   const docId = `cases/body/${slug}`;
-  const body = (await readCmsDoc<CaseBodyDoc>(docId)) ?? {};
+  const body = await loadCaseBody(slug);
+  const prevShared = body.shared ?? { slug, cover: "", listCover: "", media: [] };
   const shared = {
+    ...prevShared,
     slug,
-    cover: "",
-    listCover: "",
-    media: [] as string[],
-    theme: { accent: "#ff7100" },
-    ...(body.shared ?? {}),
+    cover: typeof prevShared.cover === "string" ? prevShared.cover : "",
+    listCover: typeof prevShared.listCover === "string" ? prevShared.listCover : "",
+    media: Array.isArray(prevShared.media) ? prevShared.media : [],
+    theme: prevShared.theme ?? { accent: "#ff7100" },
   };
 
   if (typeof input.cover === "string") shared.cover = input.cover.trim();
   if (typeof input.listCover === "string") shared.listCover = input.listCover.trim();
 
   const next = applyBodyDocMediaEdits(body, { ...body, shared }) as CaseBodyDoc;
-  await writeCmsDoc(docId, next);
+  await writeCmsDoc(docId, next, { bumpMedia: true });
   await syncCaseBodyIntoCatalogs(slug, next as never);
 
   const title =
-    body.uk?.title || body.en?.title || body.ru?.title || slug;
+    (body.uk && typeof body.uk === "object" && "title" in body.uk
+      ? String(body.uk.title ?? "")
+      : "") ||
+    (body.en && typeof body.en === "object" && "title" in body.en
+      ? String(body.en.title ?? "")
+      : "") ||
+    slug;
 
   return {
     slug,

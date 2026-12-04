@@ -17,6 +17,7 @@ data/cms/**
 !data/cms/content/
 !data/cms/content/.gitkeep
 data/cms/media-version
+data/cms/backups/**
 data/meta-leads/**
 !data/meta-leads/.gitkeep
 data/leads/**

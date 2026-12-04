@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { MediaVersionProvider } from "@/components/MediaVersionProvider";
+import { ensureCmsRepaired } from "@/cms/repair";
 import { readMediaVersion } from "@/cms/store";
 import { isAdminAuthenticated } from "@/lib/admin/http";
 import "../globals.css";
@@ -17,6 +18,14 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const authed = await isAdminAuthenticated();
+  if (authed) {
+    // After deploy: restore missing/partial case catalogs without wiping edits.
+    try {
+      await ensureCmsRepaired();
+    } catch (error) {
+      console.error("cms: ensureCmsRepaired failed", error);
+    }
+  }
   return (
     <html lang="uk">
       <head>

@@ -1,12 +1,10 @@
+/**
+ * Prefer: npm run cms:seed
+ * This wrapper keeps older deploy scripts working.
+ */
 import { spawnSync } from "node:child_process";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const result = spawnSync(
-  "npx",
-  ["--yes", "tsx", path.join("scripts", "cms-seed.ts")],
-  { cwd: root, encoding: "utf8", stdio: "inherit", shell: false },
-);
-
+const force = process.argv.includes("--force");
+const args = ["tsx", "scripts/cms-seed.ts", ...(force ? ["--force"] : [])];
+const result = spawnSync("npx", args, { stdio: "inherit", shell: process.platform === "win32" });
 process.exit(result.status ?? 1);

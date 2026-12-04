@@ -13,6 +13,6 @@ export async function syncBlogBodyIntoCatalogs(slug: string, body: BlogBodyDoc):
     const index = catalog.findIndex((item) => item.slug === slug);
     if (index >= 0) catalog[index] = nextPost;
     else catalog.unshift(nextPost);
-    await writeCmsDoc(`blog/posts/${locale}`, catalog);
+    await writeCmsDoc(`blog/posts/${locale}`, catalog, { bumpMedia: false });
   }
 }
