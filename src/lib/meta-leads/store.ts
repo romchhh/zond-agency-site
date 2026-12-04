@@ -2,11 +2,16 @@ import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { MetaLeadRecord } from "./types";
 
+/**
+ * Always under process.cwd()/data/… so Turbopack can scope the FS trace
+ * (avoids packaging the whole project). Optional META_LEADS_STORE_DIR is a
+ * folder name under data/, not an arbitrary absolute path.
+ */
 function storeDir(): string {
-  return (
-    process.env.META_LEADS_STORE_DIR?.trim() ||
-    path.join(process.cwd(), "data", "meta-leads")
-  );
+  const leaf =
+    process.env.META_LEADS_STORE_DIR?.trim().replace(/[^a-zA-Z0-9_-]/g, "") ||
+    "meta-leads";
+  return path.join(process.cwd(), "data", leaf);
 }
 
 function recordPath(leadgenId: string): string {
@@ -40,12 +45,13 @@ export async function writeLeadRecord(record: MetaLeadRecord): Promise<void> {
 export async function listMetaLeadRecords(): Promise<MetaLeadRecord[]> {
   try {
     await ensureStoreDir();
-    const files = await readdir(storeDir());
+    const dir = storeDir();
+    const files = await readdir(dir);
     const records: MetaLeadRecord[] = [];
     for (const file of files) {
       if (!file.endsWith(".json")) continue;
       try {
-        const raw = await readFile(path.join(storeDir(), file), "utf8");
+        const raw = await readFile(path.join(dir, file), "utf8");
         records.push(JSON.parse(raw) as MetaLeadRecord);
       } catch {
         // skip corrupt

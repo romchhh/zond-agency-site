@@ -25,11 +25,11 @@ export type SiteLeadRecord = {
   crmDealId?: string;
 };
 
+/** Scoped under data/ so Turbopack FS tracing stays limited. */
 function storeDir(): string {
-  return (
-    process.env.LEADS_STORE_DIR?.trim() ||
-    path.join(process.cwd(), "data", "leads")
-  );
+  const leaf =
+    process.env.LEADS_STORE_DIR?.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "leads";
+  return path.join(process.cwd(), "data", leaf);
 }
 
 function recordPath(id: string): string {
@@ -81,12 +81,13 @@ export async function writeSiteLead(
 export async function listSiteLeads(): Promise<SiteLeadRecord[]> {
   try {
     await ensureStoreDir();
-    const files = await readdir(storeDir());
+    const dir = storeDir();
+    const files = await readdir(dir);
     const records: SiteLeadRecord[] = [];
     for (const file of files) {
       if (!file.endsWith(".json")) continue;
       try {
-        const raw = await readFile(path.join(storeDir(), file), "utf8");
+        const raw = await readFile(path.join(dir, file), "utf8");
         records.push(JSON.parse(raw) as SiteLeadRecord);
       } catch {
         // skip corrupt

@@ -6,11 +6,14 @@ type CacheEntry = { mtimeMs: number; data: unknown };
 
 const cache = new Map<string, CacheEntry>();
 
+/**
+ * Always under process.cwd()/data/cms/… so Turbopack scopes the FS trace.
+ * Optional CMS_STORE_DIR is a folder name under data/cms/, default "content".
+ */
 export function cmsRootDir(): string {
-  return (
-    process.env.CMS_STORE_DIR?.trim() ||
-    path.join(process.cwd(), "data", "cms", "content")
-  );
+  const leaf =
+    process.env.CMS_STORE_DIR?.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "content";
+  return path.join(process.cwd(), "data", "cms", leaf);
 }
 
 function docPath(docId: string): string {
@@ -19,7 +22,7 @@ function docPath(docId: string): string {
 }
 
 function mediaVersionPath(): string {
-  return path.join(path.dirname(cmsRootDir()), "media-version");
+  return path.join(process.cwd(), "data", "cms", "media-version");
 }
 
 export function readMediaVersion(): string {

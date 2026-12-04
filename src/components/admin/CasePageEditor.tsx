@@ -104,15 +104,29 @@ function removeImageFromBlocks(
 ): CaseVisualBlock[] | undefined {
   if (!blocks) return blocks;
   const key = mediaMatchKey(src);
-  return blocks.flatMap((block) => {
-    if (block.type !== "gallery") return [block];
+  const next: CaseVisualBlock[] = [];
+  for (const block of blocks) {
+    if (block.type !== "gallery") {
+      next.push(block);
+      continue;
+    }
     const images = block.images.filter((image) => mediaMatchKey(image.src) !== key);
-    if (images.length === block.images.length) return [block];
-    if (!images.length) return [];
+    if (images.length === block.images.length) {
+      next.push(block);
+      continue;
+    }
+    if (!images.length) continue;
     const layout =
-      images.length >= 3 ? (block.layout === "triple" ? "triple" : "pair") : images.length === 2 ? "pair" : "wide";
-    return [{ ...block, images, layout }];
-  });
+      images.length >= 3
+        ? block.layout === "triple"
+          ? "triple"
+          : "pair"
+        : images.length === 2
+          ? "pair"
+          : "wide";
+    next.push({ ...block, images, layout });
+  }
+  return next;
 }
 
 export function CasePageEditor({ value, onChange }: Props) {

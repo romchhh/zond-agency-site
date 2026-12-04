@@ -10,11 +10,12 @@ export type DailyAnalytics = {
   visitorKeys: string[];
 };
 
+/** Scoped under data/ so Turbopack FS tracing stays limited. */
 function storeDir(): string {
-  return (
-    process.env.ANALYTICS_STORE_DIR?.trim() ||
-    path.join(process.cwd(), "data", "analytics")
-  );
+  const leaf =
+    process.env.ANALYTICS_STORE_DIR?.trim().replace(/[^a-zA-Z0-9_-]/g, "") ||
+    "analytics";
+  return path.join(process.cwd(), "data", leaf);
 }
 
 function dayPath(date: string): string {
@@ -85,14 +86,14 @@ export async function recordPageview(input: {
 export async function listAnalyticsDays(days = 30): Promise<DailyAnalytics[]> {
   try {
     await ensureStoreDir();
-    const files = await readdir(storeDir());
+    const dir = storeDir();
+    const files = await readdir(dir);
     const records: DailyAnalytics[] = [];
     for (const file of files) {
       if (!file.endsWith(".json")) continue;
       try {
-        const raw = await readFile(path.join(storeDir(), file), "utf8");
+        const raw = await readFile(path.join(dir, file), "utf8");
         const parsed = JSON.parse(raw) as DailyAnalytics;
-        // Strip visitorKeys from API responses later; keep for counting
         records.push(parsed);
       } catch {
         // skip
