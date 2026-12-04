@@ -7,12 +7,18 @@ type ProjectCardProps = {
   project: ProjectItem;
 };
 
+function mediaPath(src: string) {
+  return src.split(/[?#]/)[0]?.toLowerCase() ?? "";
+}
+
 function isVideo(src: string) {
-  return src.endsWith(".mp4") || src.endsWith(".webm");
+  const path = mediaPath(src);
+  return path.endsWith(".mp4") || path.endsWith(".webm");
 }
 
 function isAnimated(src: string) {
-  return src.endsWith(".gif") || src.endsWith(".webp");
+  const path = mediaPath(src);
+  return path.endsWith(".gif") || path.endsWith(".webp");
 }
 
 export default function ProjectCard({ project }: ProjectCardProps) {

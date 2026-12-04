@@ -1156,6 +1156,15 @@ a.project-card {
   object-fit: cover;
   display: block;
   pointer-events: none;
+  background-color: #e4e8ed;
+  /* While buffering, keep the poster frame painted (mobile Safari often blanks otherwise). */
+  background-size: cover;
+  background-position: center;
+}
+
+.project-img .project-img-video[data-playing="false"] {
+  /* Force poster layer visible until first decoded frame. */
+  opacity: 1;
 }
 
 .project-card:hover .project-img img,

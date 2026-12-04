@@ -49,13 +49,14 @@ export default function CasesFilterGrid({ locale, dictionary, cases }: CasesFilt
       </div>
 
       <div className="projects-grid" id="cases">
-        {filteredCases.map((caseItem) => (
+        {filteredCases.map((caseItem, index) => (
           <CaseCard
             key={caseItem.slug}
             locale={locale}
             caseItem={caseItem}
             compact
             titleAs="h2"
+            priority={index < 4}
           />
         ))}
       </div>

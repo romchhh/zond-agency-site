@@ -11,6 +11,8 @@ type CaseCardProps = {
   caseItem: CaseItem;
   compact?: boolean;
   titleAs?: "h2" | "h3";
+  /** Eager-load first-screen covers so mobile doesn't show grey placeholders. */
+  priority?: boolean;
 };
 
 function mediaPath(src: string) {
@@ -27,14 +29,25 @@ function isVideo(src: string) {
   return path.endsWith(".mp4") || path.endsWith(".webm");
 }
 
+function isImagePoster(src: string) {
+  if (!src) return false;
+  return !isVideo(src);
+}
+
 export default function CaseCard({
   locale,
   caseItem,
   compact = false,
   titleAs = "h3",
+  priority = false,
 }: CaseCardProps) {
   const href = getCaseDetailPath(locale, caseItem.slug);
-  const coverSrc = caseItem.listCover ?? caseItem.cover;
+  // Empty string from CMS must fall through to cover (?? alone is not enough).
+  const coverSrc = caseItem.listCover || caseItem.cover || "";
+  const posterSrc =
+    (isImagePoster(caseItem.cover) && caseItem.cover) ||
+    (isImagePoster(caseItem.listCover || "") ? caseItem.listCover : "") ||
+    undefined;
   const TitleTag = titleAs;
 
   return (
@@ -52,13 +65,15 @@ export default function CaseCard({
               className="project-img-video"
               src={coverSrc}
               ariaLabel={caseItem.title}
-              poster={caseItem.cover}
+              poster={posterSrc}
+              priority={priority}
             />
           ) : (
             <MediaImage
               src={coverSrc}
               alt={caseItem.title}
               sizes={imageSizes.project}
+              priority={priority}
               unoptimized={isAnimated(coverSrc)}
             />
           )}

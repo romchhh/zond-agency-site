@@ -138,7 +138,16 @@ export default function CasePostPage({
               </div>
 
               {hero ? (
-                <CaseVisualHero hero={hero} title={caseItem.title} caption={heroCaption} />
+                <CaseVisualHero
+                  hero={hero}
+                  title={caseItem.title}
+                  caption={heroCaption}
+                  poster={
+                    caseItem.cover && !/\.(mp4|webm)($|\?|#)/i.test(caseItem.cover)
+                      ? caseItem.cover
+                      : undefined
+                  }
+                />
               ) : null}
             </section>
 

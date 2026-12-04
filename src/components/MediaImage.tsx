@@ -35,13 +35,14 @@ export default function MediaImage({
 
   return (
     <Image
+      key={resolvedSrc}
       src={resolvedSrc}
       alt={alt}
       fill
       sizes={sizes}
       quality={90}
       priority={priority}
-      {...(priority ? {} : { loading: "lazy" as const })}
+      {...(priority ? { fetchPriority: "high" as const } : { loading: "lazy" as const })}
       decoding="async"
       className={className}
       unoptimized={skipOptimizer}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMediaVersion } from "@/components/MediaVersionProvider";
 import { withMediaVersion } from "@/lib/media-version";
 
@@ -12,6 +12,12 @@ type LoopedVideoProps = {
   priority?: boolean;
 };
 
+/**
+ * Mobile-safe looping cover video:
+ * - keeps poster until real frames paint (no grey flash)
+ * - attaches <source> only when near viewport so 20× MP4s don't fight for bandwidth
+ * - reloads when cache-bust version changes after admin replace
+ */
 export default function LoopedVideo({
   src,
   className,
@@ -23,28 +29,30 @@ export default function LoopedVideo({
   const version = useMediaVersion();
   const mediaSrc = withMediaVersion(src, version);
   const mediaPoster = poster ? withMediaVersion(poster, version) : undefined;
+  const [shouldLoad, setShouldLoad] = useState(priority);
+  const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    video.muted = true;
-    video.defaultMuted = true;
-    video.volume = 0;
-    video.playsInline = true;
-    video.setAttribute("muted", "");
-    video.setAttribute("autoplay", "");
-    video.setAttribute("playsinline", "true");
-    video.setAttribute("webkit-playsinline", "true");
-    video.setAttribute("x5-playsinline", "true");
-    video.setAttribute("x5-video-player-type", "h5");
-    video.setAttribute("x5-video-player-fullscreen", "false");
-    video.removeAttribute("controls");
+    const unlockAttrs = () => {
+      video.muted = true;
+      video.defaultMuted = true;
+      video.volume = 0;
+      video.playsInline = true;
+      video.setAttribute("muted", "");
+      video.setAttribute("playsinline", "true");
+      video.setAttribute("webkit-playsinline", "true");
+      video.setAttribute("x5-playsinline", "true");
+      video.removeAttribute("controls");
+    };
+
+    unlockAttrs();
 
     const tryPlay = () => {
       if (document.hidden) return;
-      video.muted = true;
-      video.defaultMuted = true;
+      unlockAttrs();
       const playPromise = video.play();
       if (playPromise) void playPromise.catch(() => {});
     };
@@ -53,31 +61,33 @@ export default function LoopedVideo({
       if (!video.paused) video.pause();
     };
 
-    const onReady = () => tryPlay();
-    const onPlaying = () => {
-      video.removeAttribute("poster");
+    const onPlaying = () => setIsPlaying(true);
+    const onWaiting = () => {
+      // Keep poster visible underneath while buffering (CSS).
+      if (video.readyState < 2) setIsPlaying(false);
+    };
+    const onPause = () => {
+      if (video.readyState < 2) setIsPlaying(false);
     };
 
-    if (priority) {
-      tryPlay();
-      video.addEventListener("loadedmetadata", onReady);
-      video.addEventListener("loadeddata", onReady);
-      video.addEventListener("canplay", onReady);
-      video.addEventListener("canplaythrough", onReady);
-      video.addEventListener("playing", onPlaying);
-    }
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("waiting", onWaiting);
+    video.addEventListener("pause", onPause);
+    video.addEventListener("loadeddata", tryPlay);
+    video.addEventListener("canplay", tryPlay);
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.1) {
+        if (entry.isIntersecting && entry.intersectionRatio > 0) {
+          setShouldLoad(true);
           tryPlay();
         } else if (!priority) {
           tryPause();
         }
       },
       {
-        threshold: [0, 0.1, 0.25, 0.5],
-        rootMargin: priority ? "80px 0px" : "0px",
+        threshold: [0, 0.01, 0.1],
+        rootMargin: priority ? "160px 0px" : "240px 0px",
       },
     );
 
@@ -98,43 +108,57 @@ export default function LoopedVideo({
     window.addEventListener("focus", onVisible);
     document.addEventListener("touchstart", unlockPlayback, { passive: true });
     document.addEventListener("touchend", unlockPlayback, { passive: true });
-    document.addEventListener("scroll", unlockPlayback, { passive: true });
-    document.addEventListener("click", unlockPlayback);
 
     return () => {
-      video.removeEventListener("loadedmetadata", onReady);
-      video.removeEventListener("loadeddata", onReady);
-      video.removeEventListener("canplay", onReady);
-      video.removeEventListener("canplaythrough", onReady);
       video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("waiting", onWaiting);
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("loadeddata", tryPlay);
+      video.removeEventListener("canplay", tryPlay);
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onVisible);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("touchstart", unlockPlayback);
       document.removeEventListener("touchend", unlockPlayback);
-      document.removeEventListener("scroll", unlockPlayback);
-      document.removeEventListener("click", unlockPlayback);
     };
   }, [mediaSrc, priority]);
+
+  // When near viewport (or priority), attach source and force load — needed after replace (?v=).
+  useEffect(() => {
+    if (!shouldLoad) return;
+    const video = videoRef.current;
+    if (!video) return;
+    setIsPlaying(false);
+    video.load();
+    video.muted = true;
+    const playPromise = video.play();
+    if (playPromise) void playPromise.catch(() => {});
+  }, [shouldLoad, mediaSrc]);
 
   return (
     <video
       ref={videoRef}
       className={className}
+      data-playing={isPlaying ? "true" : "false"}
       muted
-      autoPlay={priority}
+      autoPlay={priority || shouldLoad}
       loop
       playsInline
       disablePictureInPicture
       disableRemotePlayback
       controls={false}
       controlsList="nodownload nofullscreen noremoteplayback"
-      preload={priority ? "auto" : "metadata"}
+      preload={shouldLoad ? "auto" : "none"}
       poster={mediaPoster}
       aria-label={ariaLabel}
     >
-      <source src={mediaSrc} type={mediaSrc.includes(".webm") ? "video/webm" : "video/mp4"} />
+      {shouldLoad ? (
+        <source
+          src={mediaSrc}
+          type={mediaSrc.includes(".webm") ? "video/webm" : "video/mp4"}
+        />
+      ) : null}
     </video>
   );
 }

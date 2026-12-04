@@ -18,9 +18,16 @@ type CaseVisualHeroProps = {
   hero: CaseHeroMedia;
   title: string;
   caption: string;
+  /** Still image shown while hero video buffers (mobile). */
+  poster?: string;
 };
 
-export default function CaseVisualHero({ hero, title, caption }: CaseVisualHeroProps) {
+export default function CaseVisualHero({
+  hero,
+  title,
+  caption,
+  poster,
+}: CaseVisualHeroProps) {
   const gallery = useArticleGallery();
   const version = useMediaVersion();
   const shownSrc = withMediaVersion(
@@ -29,6 +36,12 @@ export default function CaseVisualHero({ hero, title, caption }: CaseVisualHeroP
       : caseImageDefaultSrc(hero.src),
     version,
   );
+  const posterSrc = poster
+    ? withMediaVersion(
+        isCasePassthroughMedia(poster) ? poster : caseImageDefaultSrc(poster),
+        version,
+      )
+    : undefined;
 
   return (
     <figure className="media wide">
@@ -48,15 +61,19 @@ export default function CaseVisualHero({ hero, title, caption }: CaseVisualHeroP
             className="case-visual-hero-video"
             src={shownSrc}
             ariaLabel={title}
+            poster={posterSrc}
             priority
           />
         ) : (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={
-              shownSrc
+            key={shownSrc}
+            src={shownSrc}
+            srcSet={
+              isCasePassthroughMedia(hero.src)
+                ? undefined
+                : caseImageSrcSet(hero.src)
             }
-            srcSet={caseImageSrcSet(hero.src)}
             sizes={caseImageSizes(true)}
             alt={caption}
             loading="eager"
