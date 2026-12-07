@@ -26,14 +26,19 @@ function hasUploads(text: string): boolean {
 async function pickBackup(dir: string): Promise<string | null> {
   const files = await listJson(dir);
   if (!files.length) return null;
-  let fallback: string | null = null;
+  let best: string | null = null;
+  let bestUploads = -1;
   for (const name of files) {
     const full = path.join(dir, name);
     const text = await readFile(full, "utf8");
-    if (!fallback) fallback = full;
-    if (hasUploads(text)) return full;
+    const uploads = (text.match(/\/uploads\/cms\//g) ?? []).length;
+    // Prefer the richest CMS-upload snapshot; tie-break to newer stamp.
+    if (uploads > bestUploads || (uploads === bestUploads && (!best || name > path.basename(best)))) {
+      best = full;
+      bestUploads = uploads;
+    }
   }
-  return fallback;
+  return best;
 }
 
 async function restoreDoc(backupRelDir: string, contentRelFile: string): Promise<boolean> {
