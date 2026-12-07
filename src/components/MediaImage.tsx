@@ -34,6 +34,7 @@ export default function MediaImage({
     src.includes("/uploads/");
 
   // Direct file + ?v= . next/image rejects that query and the slot stays a grey box.
+  // Do not force object-fit here — service icons need contain, covers need cover (CSS).
   if (skipOptimizer) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -52,7 +53,6 @@ export default function MediaImage({
           inset: 0,
           width: "100%",
           height: "100%",
-          objectFit: "cover",
         }}
       />
     );
