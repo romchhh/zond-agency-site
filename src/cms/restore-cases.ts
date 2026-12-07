@@ -1,82 +1,83 @@
 import { PUBLISHED_CASE_SLUGS_FOR_CMS } from "@/cms/case-slugs";
 import { buildCaseBodyDoc, getCaseCatalogFallback } from "@/cms/seed";
-import { readCmsDoc, writeCmsDoc } from "@/cms/store";
+import { bumpMediaVersion, readCmsDoc, writeCmsDoc } from "@/cms/store";
+import { mediaMatchKey } from "@/lib/admin/media-captions";
 import { locales, type Locale } from "@/i18n/config";
-import type { CaseItem, CaseVisualBlock } from "@/i18n/cases/types";
-
-const MEDIA_TAG_RE = /\[(?:IMG|VID):\s*.+?\]/g;
+import type { CaseItem, CaseVisualBlock, CaseVisualImage } from "@/i18n/cases/types";
 
 export type CaseRestoreResult = {
   published: string[];
   catalogs: string[];
   bodies: string[];
+  mediaVersion: string;
 };
 
-function codeGallerySrcs(blocks: CaseVisualBlock[] | undefined): string[] {
-  if (!Array.isArray(blocks)) return [];
-  const srcs: string[] = [];
+function captionMapFromBlocks(blocks: CaseVisualBlock[] | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!Array.isArray(blocks)) return map;
   for (const block of blocks) {
     if (block.type !== "gallery") continue;
     for (const image of block.images) {
-      if (image?.src) srcs.push(image.src);
+      if (!image?.src || typeof image.caption !== "string" || !image.caption.trim()) continue;
+      map.set(mediaMatchKey(image.src), image.caption);
+      const base = image.src.split("/").pop()?.split("?")[0];
+      if (base) map.set(base.toLowerCase(), image.caption);
     }
   }
-  return srcs;
+  return map;
 }
 
+/** Code owns structure/src; keep CMS captions when the same file basename still exists. */
 function restoreBlocks(
-  current: CaseVisualBlock[] | undefined,
   fromCode: CaseVisualBlock[] | undefined,
+  current: CaseVisualBlock[] | undefined,
 ): CaseVisualBlock[] | undefined {
-  if (!Array.isArray(fromCode)) return current;
-  if (!Array.isArray(current)) return fromCode;
-  const srcs = codeGallerySrcs(fromCode);
-  let index = 0;
-  return current.map((block) => {
+  if (!Array.isArray(fromCode)) return fromCode;
+  const captions = captionMapFromBlocks(current);
+  return fromCode.map((block) => {
     if (block.type !== "gallery") return block;
     return {
       ...block,
-      images: block.images.map((image) => {
-        const src = srcs[index] ?? image.src;
-        index += 1;
-        return { ...image, src };
+      images: block.images.map((image): CaseVisualImage => {
+        const key = mediaMatchKey(image.src);
+        const base = image.src.split("/").pop()?.split("?")[0]?.toLowerCase() ?? "";
+        const caption = captions.get(key) ?? captions.get(base) ?? image.caption;
+        return caption ? { ...image, caption } : { src: image.src };
       }),
     };
   });
 }
 
-function restoreBodyTags(current: string | undefined, fromCode: string | undefined): string | undefined {
-  if (typeof fromCode !== "string") return current;
-  if (typeof current !== "string") return fromCode;
-  const tags = [...fromCode.matchAll(MEDIA_TAG_RE)].map((match) => match[0]);
-  if (!tags.length) return current;
-  let index = 0;
-  return current.replace(MEDIA_TAG_RE, (tag) => {
-    const next = tags[index];
-    index += 1;
-    return next ?? tag;
-  });
-}
-
-function restoreCatalogItem(current: CaseItem, fromCode: CaseItem): CaseItem {
+function restoreCatalogItem(current: CaseItem | undefined, fromCode: CaseItem): CaseItem {
+  if (!current) return { ...fromCode };
   return {
-    ...current,
+    ...fromCode,
+    // Keep edited copy; media always comes from the repo.
+    title: current.title || fromCode.title,
+    description: current.description || fromCode.description,
+    tagline: current.tagline || fromCode.tagline,
+    serviceTag: current.serviceTag || fromCode.serviceTag,
+    cardDescription: current.cardDescription || fromCode.cardDescription,
     cover: fromCode.cover,
     listCover: fromCode.listCover,
     media: fromCode.media,
-    blocks: restoreBlocks(current.blocks, fromCode.blocks),
-    body: restoreBodyTags(current.body, fromCode.body) ?? current.body,
+    theme: fromCode.theme ?? current.theme,
+    body: fromCode.body ?? current.body,
+    blocks: restoreBlocks(fromCode.blocks, current.blocks),
   };
 }
 
 /**
- * Roll case listings and media back to the files shipped in the repo.
- * Text (titles, captions, descriptions) stays. data/uploads is not deleted.
+ * Hard reset of case media to the files shipped in git (`/assets/cases/...`).
+ * Replaces cover/listCover/media/gallery srcs entirely — no leftover /uploads paths.
+ * Text edits and captions are kept when possible.
  */
 export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
   const codeSlugs = [...PUBLISHED_CASE_SLUGS_FOR_CMS];
   const currentPublished = (await readCmsDoc<string[]>("cases/published")) ?? [];
-  const extras = currentPublished.filter((slug) => !codeSlugs.includes(slug as (typeof codeSlugs)[number]));
+  const extras = currentPublished.filter(
+    (slug) => !codeSlugs.includes(slug as (typeof codeSlugs)[number]),
+  );
   const published = [...codeSlugs, ...extras];
   await writeCmsDoc("cases/published", published, {
     bumpMedia: false,
@@ -91,15 +92,17 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
     const bySlug = new Map(fromCms.filter((item) => item?.slug).map((item) => [item.slug, item]));
     const seen = new Set<string>();
     const next: CaseItem[] = [];
+
     for (const item of fallback) {
-      const current = bySlug.get(item.slug);
-      next.push(current ? restoreCatalogItem(current, item) : item);
+      next.push(restoreCatalogItem(bySlug.get(item.slug), item));
       seen.add(item.slug);
     }
+    // Custom cases not in the repo catalog stay, but strip upload covers if they match a code case — already handled.
     for (const item of fromCms) {
       if (!item?.slug || seen.has(item.slug)) continue;
       next.push(item);
     }
+
     await writeCmsDoc(id, next, { bumpMedia: false, allowDestructive: true });
     catalogs.push(id);
   }
@@ -110,42 +113,53 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
     const fromCode = buildCaseBodyDoc(slug);
     if (!fromCode) continue;
     const existing = await readCmsDoc<Record<string, unknown>>(id);
+
     if (!existing) {
       await writeCmsDoc(id, fromCode, { bumpMedia: false, allowDestructive: true });
       bodies.push(id);
       continue;
     }
-    const shared = {
-      ...(typeof existing.shared === "object" && existing.shared ? existing.shared : {}),
-      ...fromCode.shared,
+
+    const next: Record<string, unknown> = {
+      ...existing,
+      shared: {
+        ...(typeof existing.shared === "object" && existing.shared ? existing.shared : {}),
+        slug: fromCode.shared.slug,
+        cover: fromCode.shared.cover,
+        listCover: fromCode.shared.listCover,
+        media: fromCode.shared.media,
+        theme: fromCode.shared.theme,
+      },
     };
-    const next: Record<string, unknown> = { ...existing, shared };
+
     for (const locale of locales) {
-      const codeLocale = fromCode[locale as Locale];
-      const currentLocale = existing[locale];
+      const codeLocale = fromCode[locale as Locale] as Record<string, unknown> | undefined;
       if (!codeLocale) continue;
-      if (!currentLocale || typeof currentLocale !== "object") {
-        next[locale] = codeLocale;
-        continue;
-      }
-      const currentRecord = currentLocale as Record<string, unknown>;
-      const codeRecord = codeLocale as Record<string, unknown>;
+      const currentLocale =
+        existing[locale] && typeof existing[locale] === "object"
+          ? (existing[locale] as Record<string, unknown>)
+          : {};
       next[locale] = {
-        ...currentRecord,
-        media: codeRecord.media,
+        ...currentLocale,
+        // Text stays if already edited.
+        title: currentLocale.title ?? codeLocale.title,
+        description: currentLocale.description ?? codeLocale.description,
+        tagline: currentLocale.tagline ?? codeLocale.tagline,
+        serviceTag: currentLocale.serviceTag ?? codeLocale.serviceTag,
+        cardDescription: currentLocale.cardDescription ?? codeLocale.cardDescription,
+        // Media always from code.
+        body: codeLocale.body ?? currentLocale.body,
         blocks: restoreBlocks(
-          currentRecord.blocks as CaseVisualBlock[] | undefined,
-          codeRecord.blocks as CaseVisualBlock[] | undefined,
-        ),
-        body: restoreBodyTags(
-          typeof currentRecord.body === "string" ? currentRecord.body : undefined,
-          typeof codeRecord.body === "string" ? codeRecord.body : undefined,
+          codeLocale.blocks as CaseVisualBlock[] | undefined,
+          currentLocale.blocks as CaseVisualBlock[] | undefined,
         ),
       };
     }
+
     await writeCmsDoc(id, next, { bumpMedia: false, allowDestructive: true });
     bodies.push(id);
   }
 
-  return { published, catalogs, bodies };
+  const mediaVersion = bumpMediaVersion();
+  return { published, catalogs, bodies, mediaVersion };
 }

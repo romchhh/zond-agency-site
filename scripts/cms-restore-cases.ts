@@ -2,11 +2,19 @@ import { restoreCasesFromCode } from "../src/cms/restore-cases";
 
 async function main() {
   const result = await restoreCasesFromCode();
-  console.log(JSON.stringify({
-    published: result.published,
-    catalogs: result.catalogs,
-    bodies: result.bodies.length,
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        published: result.published,
+        catalogs: result.catalogs,
+        bodies: result.bodies.length,
+        mediaVersion: result.mediaVersion,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 main().catch((error) => {
