@@ -15,6 +15,7 @@
     "cms:seed:force": "npx tsx scripts/cms-seed.ts --force",
     "cms:repair": "npx tsx scripts/cms-repair.ts",
     "cms:restore-cases": "npx tsx scripts/cms-restore-cases.ts",
+    "cms:restore-from-backups": "npx tsx scripts/cms-restore-from-backups.ts",
     "vps:update": "bash scripts/vps-update.sh",
     "admin:hash-password": "node scripts/hash-admin-password.mjs"
   },

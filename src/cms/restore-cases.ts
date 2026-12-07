@@ -48,29 +48,49 @@ function restoreBlocks(
   });
 }
 
+function isCmsUpload(src: string | undefined): boolean {
+  return typeof src === "string" && src.includes("/uploads/cms/");
+}
+
+/** Prefer admin uploads over repo assets so deploy restore never wipes CMS media. */
+function preferMedia(current: string | undefined, fromCode: string | undefined): string | undefined {
+  if (isCmsUpload(current)) return current;
+  return fromCode ?? current;
+}
+
+function preferMediaList(current: string[] | undefined, fromCode: string[] | undefined): string[] | undefined {
+  if (Array.isArray(current) && current.some(isCmsUpload)) return current;
+  return fromCode ?? current;
+}
+
+function blocksHaveUploads(blocks: CaseVisualBlock[] | undefined): boolean {
+  return Array.isArray(blocks) && JSON.stringify(blocks).includes("/uploads/cms/");
+}
+
 function restoreCatalogItem(current: CaseItem | undefined, fromCode: CaseItem): CaseItem {
   if (!current) return { ...fromCode };
+  const keepUploadBlocks = blocksHaveUploads(current.blocks);
   return {
     ...fromCode,
-    // Keep edited copy; media always comes from the repo.
+    // Keep edited copy; keep /uploads/cms media from CMS when present.
     title: current.title || fromCode.title,
     description: current.description || fromCode.description,
     tagline: current.tagline || fromCode.tagline,
     serviceTag: current.serviceTag || fromCode.serviceTag,
     cardDescription: current.cardDescription || fromCode.cardDescription,
-    cover: fromCode.cover,
-    listCover: fromCode.listCover,
-    media: fromCode.media,
+    cover: preferMedia(current.cover, fromCode.cover) ?? fromCode.cover,
+    listCover: preferMedia(current.listCover, fromCode.listCover),
+    media: preferMediaList(current.media, fromCode.media) ?? fromCode.media,
     theme: fromCode.theme ?? current.theme,
-    body: fromCode.body ?? current.body,
-    blocks: restoreBlocks(fromCode.blocks, current.blocks),
+    body: keepUploadBlocks ? (current.body ?? fromCode.body) : (fromCode.body ?? current.body),
+    blocks: keepUploadBlocks ? current.blocks : restoreBlocks(fromCode.blocks, current.blocks),
   };
 }
 
 /**
- * Hard reset of case media to the files shipped in git (`/assets/cases/...`).
- * Replaces cover/listCover/media/gallery srcs entirely — no leftover /uploads paths.
- * Text edits and captions are kept when possible.
+ * Align published cases with repo structure/text fallbacks.
+ * Admin uploads under `/uploads/cms` are kept; only missing/non-upload media
+ * falls back to `/assets/cases/...` from code.
  */
 export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
   const codeSlugs = [...PUBLISHED_CASE_SLUGS_FOR_CMS];
@@ -120,14 +140,29 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
       continue;
     }
 
+    const existingShared =
+      typeof existing.shared === "object" && existing.shared
+        ? (existing.shared as Record<string, unknown>)
+        : {};
     const next: Record<string, unknown> = {
       ...existing,
       shared: {
-        ...(typeof existing.shared === "object" && existing.shared ? existing.shared : {}),
+        ...existingShared,
         slug: fromCode.shared.slug,
-        cover: fromCode.shared.cover,
-        listCover: fromCode.shared.listCover,
-        media: fromCode.shared.media,
+        cover:
+          preferMedia(
+            typeof existingShared.cover === "string" ? existingShared.cover : undefined,
+            fromCode.shared.cover,
+          ) ?? fromCode.shared.cover,
+        listCover: preferMedia(
+          typeof existingShared.listCover === "string" ? existingShared.listCover : undefined,
+          fromCode.shared.listCover,
+        ),
+        media:
+          preferMediaList(
+            Array.isArray(existingShared.media) ? (existingShared.media as string[]) : undefined,
+            fromCode.shared.media,
+          ) ?? fromCode.shared.media,
         theme: fromCode.shared.theme,
       },
     };
@@ -139,6 +174,9 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
         existing[locale] && typeof existing[locale] === "object"
           ? (existing[locale] as Record<string, unknown>)
           : {};
+      const currentBlocks = currentLocale.blocks as CaseVisualBlock[] | undefined;
+      const codeBlocks = codeLocale.blocks as CaseVisualBlock[] | undefined;
+      const keepUploadBlocks = blocksHaveUploads(currentBlocks);
       next[locale] = {
         ...currentLocale,
         // Text stays if already edited.
@@ -147,12 +185,12 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
         tagline: currentLocale.tagline ?? codeLocale.tagline,
         serviceTag: currentLocale.serviceTag ?? codeLocale.serviceTag,
         cardDescription: currentLocale.cardDescription ?? codeLocale.cardDescription,
-        // Media always from code.
-        body: codeLocale.body ?? currentLocale.body,
-        blocks: restoreBlocks(
-          codeLocale.blocks as CaseVisualBlock[] | undefined,
-          currentLocale.blocks as CaseVisualBlock[] | undefined,
-        ),
+        body: keepUploadBlocks
+          ? (currentLocale.body ?? codeLocale.body)
+          : (codeLocale.body ?? currentLocale.body),
+        blocks: keepUploadBlocks
+          ? currentBlocks
+          : restoreBlocks(codeBlocks, currentBlocks),
       };
     }
 

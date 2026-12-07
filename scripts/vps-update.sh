@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Bring the VPS code + case media in line with the local/git version.
+# Update VPS code from git. Does NOT wipe CMS uploads or case media edits.
+# Optional hard reset to repo assets only: ZOND_RESTORE_CASES=1 npm run vps:update
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,8 +13,12 @@ git reset --hard origin/main
 echo "==> npm install"
 npm install
 
-echo "==> restore case media from repo (/assets/cases)"
-npm run cms:restore-cases
+if [[ "${ZOND_RESTORE_CASES:-}" == "1" ]]; then
+  echo "==> restore case media from repo (/assets/cases) [ZOND_RESTORE_CASES=1]"
+  npm run cms:restore-cases
+else
+  echo "==> skip cms:restore-cases (keeps /uploads/cms and admin media)"
+fi
 
 echo "==> build"
 npm run build
@@ -28,4 +33,4 @@ else
   echo "Restart your Next process manually (pm2/systemd)."
 fi
 
-echo "Done. Case media now points at /assets/cases from git."
+echo "Done. CMS content under data/cms and data/uploads was left intact."
