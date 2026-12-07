@@ -417,7 +417,7 @@ export function getHomeHubBlocks(locale: Locale): CaseVisualBlock[] {
 
 export const homeHubShared = {
   slug: "home-hub",
-  cover: media("cover.jpg"),
+  cover: media("01.jpg"),
   listCover: media("cover.mp4"),
   media: homeHubMedia,
   theme: {
