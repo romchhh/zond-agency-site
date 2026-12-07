@@ -2,6 +2,7 @@ import LoopedVideo from "@/components/LoopedVideo";
 import type { Dictionary } from "@/i18n/dictionary";
 import type { Locale } from "@/i18n/config";
 import { getServiceDetailPath } from "@/i18n/routing";
+import { isContentVisible } from "@/cms/visibility";
 import { heroServiceSlugs } from "@/i18n/services";
 import { media } from "@/lib/media";
 import Link from "next/link";
@@ -22,6 +23,7 @@ export default function Hero({ locale, dictionary }: HeroProps) {
             <ul className="hero-services">
               {hero.services.map((service, index) => {
                 const slug = heroServiceSlugs[index];
+                if (slug && !isContentVisible("services", slug)) return null;
 
                 return (
                   <li key={service}>

@@ -1,6 +1,7 @@
 import { AdminContentList } from "@/components/admin/AdminContentList";
 import { getCmsRegistry } from "@/cms/registry";
 import { listCmsDocIds } from "@/cms/store";
+import { readVisibilitySync } from "@/cms/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function AdminContentPage() {
         Відкрийте сторінку → мова зверху → блоки як на сайті. Медіа спільні для всіх мов, тексти —
         окремо. Збережіть і оновіть сайт.
       </p>
-      <AdminContentList docs={docs} />
+      <AdminContentList docs={docs} hidden={readVisibilitySync()} />
     </>
   );
 }

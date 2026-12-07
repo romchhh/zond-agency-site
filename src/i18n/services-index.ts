@@ -1,4 +1,5 @@
 import { readCmsDocSync } from "@/cms/store";
+import { isContentVisible } from "@/cms/visibility";
 import type { Locale } from "@/i18n/config";
 import { getServiceTitles, type ServiceSlug } from "@/i18n/services";
 
@@ -279,7 +280,11 @@ export const servicesIndex: Record<Locale, ServicesIndexContent> = { uk, en, ru 
 
 export function getServicesIndex(locale: Locale): ServicesIndexContent {
   const fromCms = readCmsDocSync<Record<Locale, ServicesIndexContent>>("services/index");
-  return fromCms?.[locale] ?? servicesIndex[locale];
+  const content = fromCms?.[locale] ?? servicesIndex[locale];
+  return {
+    ...content,
+    items: content.items.filter((item) => isContentVisible("services", item.slug)),
+  };
 }
 
 export function getServiceMenuTitle(locale: Locale, slug: ServiceSlug): string {

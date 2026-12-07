@@ -15,6 +15,7 @@ import {
   getServiceDetailPath,
   getServiceIndexPath,
 } from "@/i18n/routing";
+import { isContentVisible } from "@/cms/visibility";
 import { getCanonicalSiteUrl } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -45,7 +46,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   });
 
   const serviceEntries = locales.flatMap((locale) =>
-    serviceSlugs.filter((slug) => hasServiceLocale(slug, locale)).map((slug) => {
+    serviceSlugs.filter((slug) => hasServiceLocale(slug, locale) && isContentVisible("services", slug)).map((slug) => {
       const pathname = getServiceDetailPath(locale, slug);
 
       return {

@@ -1122,6 +1122,27 @@
   gap: 10px;
 }
 
+.admin-page-card.is-hidden {
+  opacity: 0.62;
+}
+
+.admin-visibility {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.admin-visibility input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent, #ff7100);
+}
+
 .admin-page-card h3 {
   margin: 0;
   font-size: 1.05rem;

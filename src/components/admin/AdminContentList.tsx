@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AdminCreatePageForm } from "@/components/admin/AdminCreatePageForm";
 import type { CmsDocMeta } from "@/cms/registry";
+import type { VisibilityKind } from "@/cms/visibility";
 import type { CreatePageType } from "@/cms/page-types";
 
 type DocRow = CmsDocMeta & { seeded: boolean };
 
 type Props = {
   docs: DocRow[];
+  hidden: Partial<Record<VisibilityKind, string[]>>;
 };
 
-type SectionId = "home" | "services" | "cases" | "blog";
+type SectionId = "home" | "services" | "cases" | "blog" | "pages";
 
 type PageCard = {
   key: string;
@@ -22,6 +24,7 @@ type PageCard = {
   previewPath?: string;
   badges?: string[];
   secondary?: Array<{ label: string; href: string }>;
+  visibility?: { kind: VisibilityKind; slug: string };
 };
 
 const SECTIONS: Array<{
@@ -56,6 +59,13 @@ const SECTIONS: Array<{
     hint: "Статті: обкладинка спільна, тексти по мовах",
     createType: "blog",
     createLabel: "+ Нова стаття",
+  },
+  {
+    id: "pages",
+    label: "Сторінки",
+    hint: "Окремі CMS-сторінки. Знята галочка ховає сторінку з сайту",
+    createType: "page",
+    createLabel: "+ Нова сторінка",
   },
 ];
 
@@ -154,6 +164,7 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
           previewPath: `/services/${slug}`,
           badges: ["UK · EN · RU"],
           secondary,
+          visibility: { kind: "services", slug },
         };
       });
 
@@ -195,6 +206,7 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
         previewPath: doc.previewPath,
         badges: ["UK · EN · RU"],
         secondary: [{ label: "Обкладинки", href: "/admin/covers" }],
+        visibility: { kind: "cases", slug },
       };
     });
 
@@ -228,6 +240,7 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
       href: `/admin/content/${doc.id}`,
       previewPath: doc.previewPath,
       badges: ["UK · EN · RU"],
+      visibility: { kind: "blog", slug },
     };
   });
 
@@ -242,13 +255,33 @@ function buildSectionCards(docs: DocRow[], section: SectionId): PageCard[] {
   return cards;
 }
 
-export function AdminContentList({ docs }: Props) {
+function buildPageCards(docs: DocRow[]): PageCard[] {
+  return docs
+    .filter((doc) => doc.id.startsWith("pages/") && doc.id !== "pages/index")
+    .sort((a, b) => a.title.localeCompare(b.title, "uk"))
+    .map((doc) => {
+      const slug = doc.id.slice("pages/".length);
+      return {
+        key: doc.id,
+        title: slug.replace(/-/g, " "),
+        subtitle: `/pages/${slug}`,
+        href: `/admin/content/${doc.id}`,
+        previewPath: doc.previewPath,
+        badges: ["UK · EN · RU"],
+        visibility: { kind: "pages" as const, slug },
+      };
+    });
+}
+
+export function AdminContentList({ docs, hidden }: Props) {
   const [section, setSection] = useState<SectionId>("services");
   const [query, setQuery] = useState("");
+  const [hiddenState, setHiddenState] = useState(hidden);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const active = SECTIONS.find((item) => item.id === section)!;
   const cards = useMemo(() => {
-    const all = buildSectionCards(docs, section);
+    const all = section === "pages" ? buildPageCards(docs) : buildSectionCards(docs, section);
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter(
@@ -304,8 +337,15 @@ export function AdminContentList({ docs }: Props) {
       </div>
 
       <div className="admin-page-grid">
-        {cards.map((card) => (
-          <article key={card.key} className="admin-page-card">
+        {cards.map((card) => {
+          const visible = card.visibility
+            ? !(hiddenState[card.visibility.kind] ?? []).includes(card.visibility.slug)
+            : true;
+          const toggleKey = card.visibility
+            ? `${card.visibility.kind}:${card.visibility.slug}`
+            : "";
+          return (
+          <article key={card.key} className={`admin-page-card${visible ? "" : " is-hidden"}`}>
             <div className="admin-page-card-top">
               <div>
                 <h3>
@@ -313,6 +353,44 @@ export function AdminContentList({ docs }: Props) {
                 </h3>
                 {card.subtitle ? <p className="admin-muted">{card.subtitle}</p> : null}
               </div>
+              {card.visibility ? (
+                <label className="admin-visibility">
+                  <input
+                    type="checkbox"
+                    checked={visible}
+                    disabled={pendingKey === toggleKey}
+                    onChange={async (event) => {
+                      const nextVisible = event.target.checked;
+                      const { kind, slug } = card.visibility!;
+                      setPendingKey(toggleKey);
+                      setHiddenState((prev) => {
+                        const list = new Set(prev[kind] ?? []);
+                        if (nextVisible) list.delete(slug);
+                        else list.add(slug);
+                        return { ...prev, [kind]: [...list] };
+                      });
+                      try {
+                        const response = await fetch("/api/admin/visibility", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ kind, slug, visible: nextVisible }),
+                        });
+                        if (!response.ok) throw new Error("save failed");
+                      } catch {
+                        setHiddenState((prev) => {
+                          const list = new Set(prev[kind] ?? []);
+                          if (nextVisible) list.add(slug);
+                          else list.delete(slug);
+                          return { ...prev, [kind]: [...list] };
+                        });
+                      } finally {
+                        setPendingKey(null);
+                      }
+                    }}
+                  />
+                  <span>{visible ? "Показувати" : "Приховано"}</span>
+                </label>
+              ) : null}
             </div>
 
             {card.badges?.length ? (
@@ -350,7 +428,8 @@ export function AdminContentList({ docs }: Props) {
               ))}
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
 
       {cards.length === 0 ? <p className="admin-muted">Нічого не знайдено в цьому розділі.</p> : null}

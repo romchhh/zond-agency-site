@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/config";
 import { PUBLISHED_CASE_SLUGS_FOR_CMS } from "@/cms/case-slugs";
 import { mergeCaseCatalogWithFallback } from "@/cms/integrity";
+import { isContentVisible } from "@/cms/visibility";
 import { readCmsDocSync } from "@/cms/store";
 import type { CaseItem } from "./types";
 import { getCaseCardDescription } from "./card-descriptions";
@@ -36,7 +37,7 @@ export type { CaseItem } from "./types";
 export function getCases(locale: Locale): CaseItem[] {
   const publishedSlugOrder = getPublishedSlugOrder();
   return casesByLocale(locale)
-    .filter((item) => publishedSlugOrder.has(item.slug))
+    .filter((item) => publishedSlugOrder.has(item.slug) && isContentVisible("cases", item.slug))
     .sort(
       (a, b) =>
         (publishedSlugOrder.get(a.slug) ?? 0) -

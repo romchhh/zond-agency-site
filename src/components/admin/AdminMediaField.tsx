@@ -32,14 +32,19 @@ export function AdminMediaField({ label, value, onChange, hint }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function applyFile(file: File | null | undefined) {
     if (!file) return;
     setBusy(true);
+    setError(null);
     try {
       const uploaded = await uploadMediaFile(file);
-      if (!uploaded) return;
+      if (!uploaded) {
+        setError("Файл не збережено. Спробуйте ще раз.");
+        return;
+      }
       if (uploaded.mediaVersion) setMediaVersion(uploaded.mediaVersion);
       onChange(uploaded.url);
     } finally {
@@ -96,6 +101,7 @@ export function AdminMediaField({ label, value, onChange, hint }: Props) {
           onChange={(e) => void applyFile(e.target.files?.[0])}
         />
       </div>
+      {error ? <p className="admin-muted">{error}</p> : null}
       <AdminMediaPicker
         open={pickerOpen}
         title={`Медіа · ${label}`}

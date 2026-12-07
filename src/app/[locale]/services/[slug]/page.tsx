@@ -30,6 +30,7 @@ import {
   textServices,
   withServiceLanguages,
 } from "@/i18n/text-services";
+import { isContentVisible } from "@/cms/visibility";
 import { createServiceMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
 
@@ -51,6 +52,7 @@ export async function generateMetadata({
 }) {
   const { locale, slug } = await params;
   if (!isLocale(locale) || !isServiceSlug(slug)) return {};
+  if (!isContentVisible("services", slug)) return {};
 
   if (!hasServiceLocale(slug, locale)) return {};
 
@@ -70,6 +72,7 @@ export default async function ServicePage({
 }) {
   const { locale, slug } = await params;
   if (!isLocale(locale) || !isServiceSlug(slug)) notFound();
+  if (!isContentVisible("services", slug)) notFound();
 
   const dictionary = await getDictionary(locale);
   const projects = getServiceProjects(locale, slug);

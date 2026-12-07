@@ -1,4 +1,5 @@
 import { readCmsDocSync } from "@/cms/store";
+import { isContentVisible } from "@/cms/visibility";
 import type { Locale } from "@/i18n/config";
 
 export type CustomPageContent = {
@@ -20,5 +21,5 @@ export function getCustomPage(
 }
 
 export function isCustomPageSlug(slug: string): boolean {
-  return getCustomPageSlugs().includes(slug);
+  return getCustomPageSlugs().includes(slug) && isContentVisible("pages", slug);
 }

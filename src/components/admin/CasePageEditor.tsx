@@ -134,6 +134,7 @@ export function CasePageEditor({ value, onChange }: Props) {
   const [pickerIndex, setPickerIndex] = useState<number | "add" | null>(null);
   const [galleryBusy, setGalleryBusy] = useState(false);
   const [galleryDrop, setGalleryDrop] = useState(false);
+  const [galleryNote, setGalleryNote] = useState<string | null>(null);
   const galleryUploadRef = useRef<HTMLInputElement>(null);
   const setMediaVersion = useSetMediaVersion();
   const doc = asDoc(value);
@@ -279,10 +280,18 @@ export function CasePageEditor({ value, onChange }: Props) {
   async function uploadGalleryFiles(files: FileList | File[] | null) {
     if (!files || files.length === 0) return;
     setGalleryBusy(true);
+    setGalleryNote(null);
     try {
       const { urls, mediaVersion } = await uploadMany(files);
       if (mediaVersion) setMediaVersion(mediaVersion);
-      if (urls.length) addMedia(urls);
+      if (!urls.length) {
+        setGalleryNote("Файл не збережено. Спробуйте ще раз.");
+        return;
+      }
+      if (urls.length < files.length) {
+        setGalleryNote(`Додано ${urls.length} з ${files.length}. Решту не вдалося зберегти.`);
+      }
+      addMedia(urls);
     } finally {
       setGalleryBusy(false);
       if (galleryUploadRef.current) galleryUploadRef.current.value = "";
@@ -378,7 +387,7 @@ export function CasePageEditor({ value, onChange }: Props) {
           <strong>Додати фото або відео</strong>
           <p className="admin-muted" style={{ margin: "6px 0 12px" }}>
             Перетягніть файли сюди, або оберіть з бібліотеки / з комп’ютера (jpg, png, webp, mp4, webm).
-            Фото й відео стискаються під час завантаження.
+            Фото й відео стискаються під час завантаження. Після додавання натисніть «Зберегти», інакше на сайті лишиться старе медіа.
           </p>
           <div className="admin-vis-media-actions" style={{ justifyContent: "center" }}>
             <button
@@ -406,6 +415,7 @@ export function CasePageEditor({ value, onChange }: Props) {
             hidden
             onChange={(e) => void uploadGalleryFiles(e.target.files)}
           />
+          {galleryNote ? <p className="admin-muted">{galleryNote}</p> : null}
         </div>
 
         {media.length === 0 ? (

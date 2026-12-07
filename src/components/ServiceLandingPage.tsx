@@ -17,6 +17,7 @@ import type { Locale } from "@/i18n/config";
 import type { Dictionary, ProjectItem } from "@/i18n/dictionary";
 import type { ServicePageContent } from "@/i18n/logo";
 import { withCaseServiceReviews } from "@/i18n/service-reviews";
+import { isContentVisible } from "@/cms/visibility";
 import { getServiceDetailPath, getServiceIndexPath } from "@/i18n/routing";
 import { getServiceMenuTitle } from "@/i18n/services-index";
 import type { ServiceSlug } from "@/i18n/services";
@@ -549,7 +550,7 @@ export default function ServiceLandingPage({
                   <h2 className="sp-h2">{copy.relatedTitle}</h2>
                 </div>
                 <div className="sp-related-links">
-                  {copy.related.map((item) => (
+                  {copy.related.filter((item) => isContentVisible("services", item.slug)).map((item) => (
                     <Link
                       key={item.slug}
                       href={getServiceDetailPath(locale, item.slug)}

@@ -1,3 +1,4 @@
+import { isContentVisible } from "@/cms/visibility";
 import { locales, type Locale } from "@/i18n/config";
 import { readCmsDocSync } from "@/cms/store";
 import type { BlogPost } from "./types";
@@ -14,10 +15,10 @@ const postsByLocaleFallback: Record<Locale, BlogPost[]> = {
 export type { BlogPost } from "./types";
 
 export function getBlogPosts(locale: Locale): BlogPost[] {
-  return (
+  const posts =
     readCmsDocSync<BlogPost[]>(`blog/posts/${locale}`) ??
-    postsByLocaleFallback[locale]
-  );
+    postsByLocaleFallback[locale];
+  return posts.filter((post) => isContentVisible("blog", post.slug));
 }
 
 export function getBlogPost(locale: Locale, slug: string): BlogPost | undefined {
