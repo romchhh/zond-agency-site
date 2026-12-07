@@ -48,6 +48,8 @@ export function AdminMediaLibrary({ initialItems }: Props) {
     setProgress({ done: 0, total: accepted.length });
 
     let okCount = 0;
+    let savedIn = 0;
+    let savedOut = 0;
     try {
       for (let i = 0; i < accepted.length; i++) {
         const file = accepted[i]!;
@@ -58,18 +60,26 @@ export function AdminMediaLibrary({ initialItems }: Props) {
           ok?: boolean;
           item?: MediaItem;
           mediaVersion?: string;
+          bytesIn?: number;
+          bytesOut?: number;
         };
         if (response.ok && json.item) {
           if (json.mediaVersion) setMediaVersion(json.mediaVersion);
           setItems((prev) => [json.item!, ...prev]);
           okCount += 1;
+          if (typeof json.bytesIn === "number" && typeof json.bytesOut === "number") {
+            savedIn += json.bytesIn;
+            savedOut += json.bytesOut;
+          }
         }
         setProgress({ done: i + 1, total: accepted.length });
       }
+      const savedKb =
+        savedIn > savedOut ? `, мінус ${Math.round((savedIn - savedOut) / 1024)} KB` : "";
       setMessage(
         okCount === accepted.length
-          ? `Завантажено: ${okCount}`
-          : `Завантажено ${okCount} з ${accepted.length}`,
+          ? `Завантажено: ${okCount}${savedKb}`
+          : `Завантажено ${okCount} з ${accepted.length}${savedKb}`,
       );
     } catch {
       setMessage("Помилка завантаження");

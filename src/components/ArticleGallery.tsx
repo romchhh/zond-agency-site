@@ -1,7 +1,9 @@
 "use client";
 
 import MediaImage from "@/components/MediaImage";
+import { useMediaVersion } from "@/components/MediaVersionProvider";
 import { lightboxCaseImageUrl } from "@/lib/case-image";
+import { withMediaVersion } from "@/lib/media-version";
 import {
   isImagePreloaded,
   preloadImage,
@@ -58,9 +60,10 @@ function LightboxStage({
   onClose: () => void;
   onGoTo: (index: number) => void;
 }) {
+  const version = useMediaVersion();
   const lightboxUrls = useMemo(
-    () => images.map((src) => lightboxCaseImageUrl(src)),
-    [images],
+    () => images.map((src) => withMediaVersion(lightboxCaseImageUrl(src), version)),
+    [images, version],
   );
 
   const activeUrl = lightboxUrls[activeIndex] ?? "";
@@ -169,16 +172,17 @@ function LightboxStage({
 export function ArticleGalleryProvider({ images, children }: ArticleGalleryProviderProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
+  const version = useMediaVersion();
 
   const openAt = useCallback(
     (index: number) => {
       if (index < 0 || index >= images.length) return;
       // Warm current ± neighbors before paint so the first open feels instant.
-      const urls = images.map((src) => lightboxCaseImageUrl(src));
+      const urls = images.map((src) => withMediaVersion(lightboxCaseImageUrl(src), version));
       preloadImageWindow(urls, index, 2);
       setActiveIndex(index);
     },
-    [images],
+    [images, version],
   );
 
   const close = useCallback(() => setActiveIndex(null), []);

@@ -17,6 +17,9 @@ const nextConfig = {
     minimumCacheTTL: 60,
     deviceSizes: [384, 640, 750, 828, 1080, 1200, 1920, 2560],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // Default pattern rejects `?v=` (cache bust after replace) and next/image throws,
+    // which renders as an empty grey placeholder.
+    localPatterns: [{ pathname: "/**" }],
   },
   async redirects() {
     return buildLegacyRedirects();
@@ -35,7 +38,11 @@ const nextConfig = {
         source: "/fonts/:path*",
         headers: [{ key: "Cache-Control", value: oneYearImmutable }],
       },
-      // Editable media first (overrides broad /assets rule below).
+      {
+        source: "/assets/:path*",
+        headers: [{ key: "Cache-Control", value: oneYearImmutable }],
+      },
+      // After the broad /assets rule so replaced case/photo files are not cached for a year.
       {
         source: "/assets/photography/:path*",
         headers: [{ key: "Cache-Control", value: mediaRevalidate }],
@@ -51,10 +58,6 @@ const nextConfig = {
       {
         source: "/services/:path*.:ext(jpg|jpeg|png|webp|gif|avif|mp4|webm)",
         headers: [{ key: "Cache-Control", value: mediaRevalidate }],
-      },
-      {
-        source: "/assets/:path*",
-        headers: [{ key: "Cache-Control", value: oneYearImmutable }],
       },
       {
         source: "/branding/:path*",

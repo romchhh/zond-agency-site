@@ -13,6 +13,7 @@ import {
   isCaseVideoSrc,
   lightboxCaseImageUrl,
 } from "@/lib/case-image";
+import { caseMediaSrc } from "@/lib/case-content";
 import { preloadImage } from "@/lib/image-preload";
 import type { CSSProperties } from "react";
 
@@ -125,9 +126,10 @@ function CaseVisualMedia({
 }) {
   const gallery = useArticleGallery();
   const version = useMediaVersion();
-  const isVideo = isCaseVideoSrc(src);
+  const resolved = caseMediaSrc(src);
+  const isVideo = isCaseVideoSrc(resolved);
   const shownSrc = withMediaVersion(
-    isCasePassthroughMedia(src) ? src : caseImageDefaultSrc(src),
+    isCasePassthroughMedia(resolved) ? resolved : caseImageDefaultSrc(resolved),
     version,
   );
 
@@ -135,7 +137,7 @@ function CaseVisualMedia({
     <figure className={`media${wide ? " wide" : ""}`}>
       {isVideo ? (
         <div className="image-button" aria-label={caption ?? "Відео"}>
-          <LoopedVideo className="case-visual-gallery-video" src={shownSrc} ariaLabel={caption} />
+          <LoopedVideo className="case-visual-gallery-video" src={resolved} ariaLabel={caption} />
         </div>
       ) : (
         <button
@@ -144,17 +146,20 @@ function CaseVisualMedia({
           aria-label={caption ? `Збільшити: ${caption}` : "Збільшити зображення"}
           onClick={() => gallery.openAt(imageIndex)}
           onMouseEnter={() => {
-            if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
+            if (!isCasePassthroughMedia(resolved)) void preloadImage(lightboxCaseImageUrl(resolved));
           }}
           onFocus={() => {
-            if (!isCasePassthroughMedia(src)) void preloadImage(lightboxCaseImageUrl(src));
+            if (!isCasePassthroughMedia(resolved)) void preloadImage(lightboxCaseImageUrl(resolved));
           }}
         >
           {/* Native img keeps case layout; srcset routes through Next image optimizer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            key={shownSrc}
             src={shownSrc}
-            srcSet={caseImageSrcSet(src)}
+            srcSet={
+              isCasePassthroughMedia(resolved) ? undefined : caseImageSrcSet(resolved)
+            }
             sizes={caseImageSizes(wide)}
             alt={caption ?? ""}
             loading="lazy"

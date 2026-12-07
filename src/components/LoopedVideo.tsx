@@ -78,16 +78,19 @@ export default function LoopedVideo({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio > 0) {
+        const visible = entry.isIntersecting && entry.intersectionRatio > 0.15;
+        if (visible) {
           setShouldLoad(true);
           tryPlay();
         } else if (!priority) {
           tryPause();
+          // Drop the file off-screen so mobile doesn't decode a whole gallery at once.
+          setShouldLoad(false);
         }
       },
       {
-        threshold: [0, 0.01, 0.1],
-        rootMargin: priority ? "160px 0px" : "240px 0px",
+        threshold: [0, 0.15, 0.4],
+        rootMargin: priority ? "120px 0px" : "80px 0px",
       },
     );
 
@@ -101,13 +104,8 @@ export default function LoopedVideo({
       tryPlay();
     };
 
-    const unlockPlayback = () => tryPlay();
-
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onVisible);
-    window.addEventListener("focus", onVisible);
-    document.addEventListener("touchstart", unlockPlayback, { passive: true });
-    document.addEventListener("touchend", unlockPlayback, { passive: true });
 
     return () => {
       video.removeEventListener("playing", onPlaying);
@@ -118,17 +116,18 @@ export default function LoopedVideo({
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onVisible);
-      window.removeEventListener("focus", onVisible);
-      document.removeEventListener("touchstart", unlockPlayback);
-      document.removeEventListener("touchend", unlockPlayback);
     };
   }, [mediaSrc, priority]);
 
   // When near viewport (or priority), attach source and force load — needed after replace (?v=).
   useEffect(() => {
-    if (!shouldLoad) return;
     const video = videoRef.current;
     if (!video) return;
+    if (!shouldLoad) {
+      video.pause();
+      video.load();
+      return;
+    }
     setIsPlaying(false);
     video.load();
     video.muted = true;
@@ -149,7 +148,7 @@ export default function LoopedVideo({
       disableRemotePlayback
       controls={false}
       controlsList="nodownload nofullscreen noremoteplayback"
-      preload={shouldLoad ? "auto" : "none"}
+      preload={shouldLoad ? (priority ? "auto" : "metadata") : "none"}
       poster={mediaPoster}
       aria-label={ariaLabel}
     >

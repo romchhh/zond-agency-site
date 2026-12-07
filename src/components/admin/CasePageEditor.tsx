@@ -378,6 +378,7 @@ export function CasePageEditor({ value, onChange }: Props) {
           <strong>Додати фото або відео</strong>
           <p className="admin-muted" style={{ margin: "6px 0 12px" }}>
             Перетягніть файли сюди, або оберіть з бібліотеки / з комп’ютера (jpg, png, webp, mp4, webm).
+            Фото й відео стискаються під час завантаження.
           </p>
           <div className="admin-vis-media-actions" style={{ justifyContent: "center" }}>
             <button

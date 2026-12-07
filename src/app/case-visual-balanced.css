@@ -1180,6 +1180,15 @@
     margin-inline: 0;
   }
 
+  /* Single column: a video beside a photo must not collapse to a grey strip. */
+  .case-visual-page.visual.balanced .gallery .image-button:has(video),
+  .case-visual-page.visual.balanced .gallery .image-button:has(.case-visual-gallery-video),
+  .case-visual-page.visual.balanced .media.wide .image-button:has(video),
+  .case-visual-page.visual.balanced .media.wide .image-button:has(.case-visual-gallery-video) {
+    aspect-ratio: var(--photo-ratio, 16 / 9);
+    height: auto;
+  }
+
   .case-visual-page.visual.balanced .gallery.triple > .media:last-child {
     grid-column: auto;
   }

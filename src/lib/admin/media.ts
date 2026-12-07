@@ -1,6 +1,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
+import { optimizeUploadedBytes } from "@/lib/admin/optimize-upload";
 
 /** Persistent uploads (survives deploy; served via /uploads/cms route). */
 export const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads", "cms");
@@ -12,6 +13,11 @@ export type MediaItem = {
   url: string;
   name: string;
   source: "upload" | "assets";
+};
+
+export type SavedMedia = MediaItem & {
+  bytesIn: number;
+  bytesOut: number;
 };
 
 async function walkFiles(
@@ -64,17 +70,20 @@ export async function listMedia(limit = 5000): Promise<MediaItem[]> {
   return items.slice(0, limit);
 }
 
-export async function saveUploadedMedia(file: File): Promise<MediaItem> {
+export async function saveUploadedMedia(file: File): Promise<SavedMedia> {
   await mkdir(UPLOAD_DIR, { recursive: true });
   const ext = path.extname(file.name || "").toLowerCase() || ".bin";
   const safeExt = /\.(png|jpe?g|webp|gif|svg|mp4|webm|avif)$/i.test(ext) ? ext : ".bin";
-  const name = `${Date.now()}-${randomBytes(4).toString("hex")}${safeExt}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(UPLOAD_DIR, name), buffer);
+  const raw = Buffer.from(await file.arrayBuffer());
+  const optimized = await optimizeUploadedBytes(raw, safeExt);
+  const name = `${Date.now()}-${randomBytes(4).toString("hex")}${optimized.ext}`;
+  await writeFile(path.join(UPLOAD_DIR, name), optimized.data);
   return {
     url: `/uploads/cms/${name}`,
     name,
     source: "upload",
+    bytesIn: raw.byteLength,
+    bytesOut: optimized.data.byteLength,
   };
 }
 

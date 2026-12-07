@@ -10,8 +10,9 @@ export default async function AdminMediaPage() {
     <>
       <h1 className="admin-page-title">Медіа</h1>
       <p className="admin-page-lead">
-        Завантаження в <code>/uploads/cms</code> і перегляд існуючих <code>/assets</code>. URL
-        вставляйте в поля image/video в редакторі контенту.
+        Завантаження в <code>/uploads/cms</code>. Фото стискаються до 2400px, відео — до 1280px
+        без звуку. Існуючі <code>/assets</code> лише для перегляду. URL вставляйте в поля
+        image/video в редакторі контенту.
       </p>
       <AdminMediaLibrary initialItems={items} />
     </>

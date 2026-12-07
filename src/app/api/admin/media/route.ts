@@ -22,7 +22,8 @@ export async function POST(request: Request) {
     return adminJson({ ok: false, error: "too_large" }, { status: 400 });
   }
 
-  const item = await saveUploadedMedia(file);
+  const saved = await saveUploadedMedia(file);
   const mediaVersion = bumpMediaVersion();
-  return adminJson({ ok: true, item, mediaVersion });
+  const { bytesIn, bytesOut, ...item } = saved;
+  return adminJson({ ok: true, item, mediaVersion, bytesIn, bytesOut });
 }

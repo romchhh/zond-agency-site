@@ -33,6 +33,31 @@ export default function MediaImage({
     src.includes("/services/") ||
     src.includes("/uploads/");
 
+  // Direct file + ?v= . next/image rejects that query and the slot stays a grey box.
+  if (skipOptimizer) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        key={resolvedSrc}
+        src={resolvedSrc}
+        alt={alt}
+        className={className}
+        decoding="async"
+        draggable={false}
+        {...(priority
+          ? { fetchPriority: "high" as const }
+          : { loading: "lazy" as const })}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+        }}
+      />
+    );
+  }
+
   return (
     <Image
       key={resolvedSrc}
@@ -45,7 +70,6 @@ export default function MediaImage({
       {...(priority ? { fetchPriority: "high" as const } : { loading: "lazy" as const })}
       decoding="async"
       className={className}
-      unoptimized={skipOptimizer}
     />
   );
 }
