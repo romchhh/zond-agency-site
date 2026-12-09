@@ -30,6 +30,7 @@ import {
   textServices,
   withServiceLanguages,
 } from "@/i18n/text-services";
+import { getServiceCaseSlugs } from "@/cms/service-case-slugs";
 import { isContentVisible } from "@/cms/visibility";
 import { createServiceMetadata } from "@/lib/metadata";
 import { notFound } from "next/navigation";
@@ -221,7 +222,9 @@ export default async function ServicePage({
       <WebDevelopmentPage
         locale={locale}
         dictionary={dictionary}
-        projects={getWebDevelopmentProjects(locale)}
+        projects={
+          getServiceCaseSlugs(slug) ? projects : getWebDevelopmentProjects(locale)
+        }
       />
     );
   }

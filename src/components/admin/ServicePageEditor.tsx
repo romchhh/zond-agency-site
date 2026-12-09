@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminCaseMultiSelect } from "@/components/admin/AdminCaseMultiSelect";
 import { AdminMediaField } from "@/components/admin/AdminMediaField";
 import {
   AdminEditorSection,
@@ -31,12 +32,52 @@ function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+/** text-services/{slug} docs use { heroImage, page, seo }; heavy services use { uk, en, ru }. */
+function isTextServiceShape(doc: Record<string, unknown>): boolean {
+  return (
+    isPlainObject(doc.page) &&
+    !locales.some((locale) => isPlainObject(doc[locale]))
+  );
+}
+
+function resolveLocaleCopy(
+  doc: Record<string, unknown>,
+  locale: Locale,
+): Record<string, unknown> {
+  if (isTextServiceShape(doc)) {
+    const page = doc.page as Record<string, unknown>;
+    return isPlainObject(page[locale]) ? (page[locale] as Record<string, unknown>) : {};
+  }
+  return localeBucket(doc, locale);
+}
+
 export function ServicePageEditor({ value, onChange }: Props) {
   const [locale, setLocale] = useState<Locale>("uk");
   const doc = isPlainObject(value) ? value : {};
-  const copy = localeBucket(doc, locale);
+  const copy = resolveLocaleCopy(doc, locale);
+  const caseSlugs = asStringArray(doc.caseSlugs);
 
   function commitLocale(nextLocaleData: Record<string, unknown>, mediaChanged = false) {
+    if (isTextServiceShape(doc)) {
+      const page = isPlainObject(doc.page) ? { ...(doc.page as Record<string, unknown>) } : {};
+      page[locale] = nextLocaleData;
+      if (mediaChanged) {
+        for (const other of locales) {
+          if (other === locale) continue;
+          const otherCopy = isPlainObject(page[other])
+            ? (page[other] as Record<string, unknown>)
+            : {};
+          page[other] = overlaySharedMedia(otherCopy, nextLocaleData) as Record<string, unknown>;
+        }
+      }
+      onChange({ ...doc, page });
+      return;
+    }
     const nextDoc: Record<string, unknown> = {
       ...doc,
       [locale]: nextLocaleData,
@@ -50,6 +91,10 @@ export function ServicePageEditor({ value, onChange }: Props) {
 
   function setSharedMediaField(key: string, next: string) {
     commitLocale({ ...copy, [key]: next }, true);
+  }
+
+  function setCaseSlugs(next: string[]) {
+    onChange({ ...doc, caseSlugs: next });
   }
 
   const includeCards = asArray<Record<string, unknown>>(copy.includeCards);
@@ -112,6 +157,23 @@ export function ServicePageEditor({ value, onChange }: Props) {
           value={asString(copy.heroCaption)}
           onChange={(heroCaption) => setField("heroCaption", heroCaption)}
         />
+      </AdminEditorSection>
+
+      <AdminEditorSection
+        title="Кейси"
+        description="Які проєкти показувати в блоці кейсів на цій послузі."
+      >
+        <AdminTextField
+          label="Заголовок блоку кейсів"
+          value={asString(copy.casesTitle)}
+          onChange={(casesTitle) => setField("casesTitle", casesTitle)}
+        />
+        <AdminTextField
+          label="Підзаголовок блоку кейсів"
+          value={asString(copy.casesSubtitle)}
+          onChange={(casesSubtitle) => setField("casesSubtitle", casesSubtitle)}
+        />
+        <AdminCaseMultiSelect value={caseSlugs} onChange={setCaseSlugs} />
       </AdminEditorSection>
 
       <AdminEditorSection title="Метрики">
@@ -330,6 +392,21 @@ export function ServicePageEditor({ value, onChange }: Props) {
           type="button"
           className="admin-btn admin-btn-secondary"
           onClick={() => {
+            if (isTextServiceShape(doc)) {
+              const page = isPlainObject(doc.page)
+                ? { ...(doc.page as Record<string, unknown>) }
+                : {};
+              page[locale] = copy;
+              for (const loc of locales) {
+                if (loc === locale) continue;
+                const other = isPlainObject(page[loc])
+                  ? (page[loc] as Record<string, unknown>)
+                  : {};
+                page[loc] = overlaySharedMedia(other, copy) as Record<string, unknown>;
+              }
+              onChange({ ...doc, page });
+              return;
+            }
             // force current locale media onto others
             const next = { ...doc, [locale]: copy };
             for (const loc of locales) {

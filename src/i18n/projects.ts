@@ -1,3 +1,4 @@
+import { getServiceCaseSlugs } from "@/cms/service-case-slugs";
 import type { ProjectItem } from "@/i18n/dictionary";
 import type { Locale } from "@/i18n/config";
 import { getCases } from "@/i18n/cases";
@@ -60,8 +61,18 @@ export function getServiceProjects(
   locale: Locale,
   service: ServiceSlug,
 ): ProjectItem[] {
-  const categories = SERVICE_CASE_CATEGORIES[service];
   const cases = getCases(locale);
+  const bySlug = new Map(cases.map((item) => [item.slug, item]));
+  const cmsSlugs = getServiceCaseSlugs(service);
+
+  if (cmsSlugs) {
+    return cmsSlugs
+      .map((slug) => bySlug.get(slug))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((caseItem) => toProjectItem(locale, caseItem));
+  }
+
+  const categories = SERVICE_CASE_CATEGORIES[service];
   const matched = cases.filter((item) =>
     getCaseCategories(item.slug).some((category) => categories.includes(category)),
   );

@@ -1370,6 +1370,142 @@
   background: rgba(255, 255, 255, 0.85);
 }
 
+.admin-case-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-case-multi-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-case-multi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-case-multi-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--text);
+  padding: 12px 14px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.admin-case-multi-trigger:hover,
+.admin-case-multi-trigger.is-open {
+  border-color: var(--accent);
+}
+
+.admin-case-multi-dropdown {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  padding: 12px;
+  max-height: 360px;
+  overflow: auto;
+  box-shadow: 0 12px 32px rgba(20, 16, 12, 0.08);
+}
+
+.admin-case-multi-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-case-multi-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.admin-case-multi-option:hover,
+.admin-case-multi-option.is-checked {
+  background: rgba(255, 113, 0, 0.08);
+}
+
+.admin-case-multi-option input {
+  margin-top: 3px;
+}
+
+.admin-case-multi-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-case-multi-option strong {
+  font-size: 0.95rem;
+}
+
+.admin-case-multi-option code,
+.admin-case-multi-selected-copy code {
+  font-size: 0.78rem;
+  color: var(--muted, #6b655e);
+}
+
+.admin-case-multi-selected {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-case-multi-selected li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.admin-case-multi-selected-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-case-multi-selected-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-case-multi-selected-controls .admin-btn {
+  min-width: 36px;
+  padding: 8px 10px;
+}
+
 .admin-editor-block-card-head {
   display: flex;
   align-items: center;
