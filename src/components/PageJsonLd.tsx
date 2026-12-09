@@ -4,8 +4,10 @@ import {
   breadcrumbListJsonLd,
   type JsonLdArticle,
   type JsonLdBreadcrumb,
+  serviceJsonLd,
   webPageJsonLd,
 } from "@/lib/json-ld";
+import type { ServicePrice } from "@/lib/service-prices";
 
 type PageJsonLdProps = {
   locale: Locale;
@@ -14,6 +16,7 @@ type PageJsonLdProps = {
   description: string;
   breadcrumbs?: JsonLdBreadcrumb[];
   article?: JsonLdArticle;
+  service?: { name: string; price: ServicePrice };
 };
 
 function JsonLdScript({ data }: { data: unknown }) {
@@ -32,6 +35,7 @@ export default function PageJsonLd({
   description,
   breadcrumbs,
   article,
+  service,
 }: PageJsonLdProps) {
   return (
     <>
@@ -40,6 +44,11 @@ export default function PageJsonLd({
         <JsonLdScript data={breadcrumbListJsonLd(locale, breadcrumbs)} />
       ) : null}
       {article ? <JsonLdScript data={articleJsonLd(locale, article)} /> : null}
+      {service ? (
+        <JsonLdScript
+          data={serviceJsonLd(locale, pathname, service.name, description, service.price)}
+        />
+      ) : null}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { localeMeta, type Locale } from "@/i18n/config";
 import { applySeoOverride } from "@/i18n/seo-overrides";
 import { getLocalizedUrl } from "@/i18n/routing";
 import { media } from "@/lib/media";
+import type { ServicePrice } from "@/lib/service-prices";
 import { getCanonicalSiteUrl, siteConfig } from "@/lib/site";
 
 export type JsonLdBreadcrumb = {
@@ -110,6 +111,46 @@ export function webPageJsonLd(
       "@type": "WebSite",
       url: origin,
     },
+  };
+}
+
+export function serviceJsonLd(
+  locale: Locale,
+  pathname: string,
+  name: string,
+  description: string,
+  price: ServicePrice,
+) {
+  const url = pageCanonicalUrl(locale, pathname);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name,
+    serviceType: name,
+    url,
+    description,
+    provider: {
+      "@type": "Organization",
+      name: siteConfig.name,
+      url: siteOrigin(),
+    },
+    offers: price.to
+      ? {
+          "@type": "AggregateOffer",
+          url,
+          priceCurrency: "UAH",
+          lowPrice: price.from,
+          highPrice: price.to,
+        }
+      : {
+          "@type": "Offer",
+          url,
+          priceSpecification: {
+            "@type": "PriceSpecification",
+            priceCurrency: "UAH",
+            minPrice: price.from,
+          },
+        },
   };
 }
 
