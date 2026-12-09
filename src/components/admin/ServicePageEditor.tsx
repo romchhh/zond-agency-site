@@ -14,6 +14,7 @@ import { fanOutLocaleMapMedia, overlaySharedMedia } from "@/lib/admin/sync-share
 type Props = {
   value: unknown;
   onChange: (next: unknown) => void;
+  serviceSlug?: string;
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -56,7 +57,7 @@ function resolveLocaleCopy(
   return localeBucket(doc, locale);
 }
 
-export function ServicePageEditor({ value, onChange }: Props) {
+export function ServicePageEditor({ value, onChange, serviceSlug }: Props) {
   const [locale, setLocale] = useState<Locale>("uk");
   const doc = isPlainObject(value) ? value : {};
   const copy = resolveLocaleCopy(doc, locale);
@@ -108,20 +109,22 @@ export function ServicePageEditor({ value, onChange }: Props) {
 
   return (
     <AdminPageEditorShell locale={locale} onLocaleChange={setLocale}>
-      <AdminEditorSection
-        title="Кейси на цій послузі"
-        description="Додайте проєкти з фото. Порядок у списку = порядок на сайті."
-      >
-        <AdminCaseMultiSelect value={caseSlugs} onChange={setCaseSlugs} />
+      <AdminEditorSection title="Кейси">
         <AdminTextField
-          label="Заголовок блоку кейсів"
+          label="Заголовок"
           value={asString(copy.casesTitle)}
           onChange={(casesTitle) => setField("casesTitle", casesTitle)}
         />
         <AdminTextField
-          label="Підзаголовок блоку кейсів"
+          label="Підзаголовок"
           value={asString(copy.casesSubtitle)}
           onChange={(casesSubtitle) => setField("casesSubtitle", casesSubtitle)}
+          multiline
+        />
+        <AdminCaseMultiSelect
+          value={caseSlugs}
+          onChange={setCaseSlugs}
+          serviceSlug={serviceSlug}
         />
       </AdminEditorSection>
 

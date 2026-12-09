@@ -1376,19 +1376,28 @@
   gap: 12px;
 }
 
-.admin-case-multi-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.admin-case-multi-actions {
+.admin-case-multi-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-case-multi-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: #f3f4f6;
+  color: var(--muted, #6b655e);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.admin-case-multi-badge.is-custom {
+  background: rgba(255, 113, 0, 0.12);
+  color: var(--text);
 }
 
 .admin-case-multi-empty {
@@ -1506,6 +1515,9 @@
   max-height: 520px;
   overflow: auto;
   box-shadow: 0 12px 32px rgba(20, 16, 12, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .admin-case-multi-picker-grid {

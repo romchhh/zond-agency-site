@@ -152,7 +152,15 @@ export function AdminContentEditor({ meta, initialData }: Props) {
           <CasePageEditor value={data} onChange={markDirty} />
         ) : null}
         {editorKind === "service" ? (
-          <ServicePageEditor value={data} onChange={markDirty} />
+          <ServicePageEditor
+            value={data}
+            onChange={markDirty}
+            serviceSlug={
+              meta.id.match(/^services\/([^/]+)\/page$/)?.[1] ||
+              meta.id.match(/^text-services\/(.+)$/)?.[1] ||
+              undefined
+            }
+          />
         ) : null}
         {editorKind === "blog" ? (
           <BlogPostEditor

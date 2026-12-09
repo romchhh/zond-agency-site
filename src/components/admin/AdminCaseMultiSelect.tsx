@@ -12,23 +12,20 @@ export type CaseOption = {
 type Props = {
   value: string[];
   onChange: (next: string[]) => void;
-  label?: string;
-  hint?: string;
+  serviceSlug?: string;
 };
 
-export function AdminCaseMultiSelect({
-  value,
-  onChange,
-  label = "Кейси на сторінці",
-  hint = "Спільний список для UK / EN / RU. Якщо порожньо — сайт сам підбирає кейси за категорією.",
-}: Props) {
+export function AdminCaseMultiSelect({ value, onChange, serviceSlug }: Props) {
   const listId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<CaseOption[]>([]);
+  const [autoSlugs, setAutoSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const custom = value.length > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -36,13 +33,39 @@ export function AdminCaseMultiSelect({
       setLoading(true);
       setError(null);
       try {
+        if (serviceSlug) {
+          const response = await fetch(
+            `/api/admin/service-cases?slug=${encodeURIComponent(serviceSlug)}`,
+          );
+          const json = (await response.json()) as {
+            ok?: boolean;
+            autoSlugs?: string[];
+            catalog?: CaseOption[];
+          };
+          if (!response.ok || !json.ok || !Array.isArray(json.catalog)) {
+            if (!cancelled) setError("Не вдалося завантажити кейси");
+            return;
+          }
+          if (!cancelled) {
+            setOptions(json.catalog);
+            setAutoSlugs(Array.isArray(json.autoSlugs) ? json.autoSlugs : []);
+          }
+          return;
+        }
+
         const response = await fetch("/api/admin/covers");
         const json = (await response.json()) as {
           ok?: boolean;
-          items?: Array<{ slug: string; title: string; cardSrc?: string; cover?: string; listCover?: string }>;
+          items?: Array<{
+            slug: string;
+            title: string;
+            cardSrc?: string;
+            cover?: string;
+            listCover?: string;
+          }>;
         };
         if (!response.ok || !json.ok || !Array.isArray(json.items)) {
-          if (!cancelled) setError("Не вдалося завантажити список кейсів");
+          if (!cancelled) setError("Не вдалося завантажити кейси");
           return;
         }
         if (!cancelled) {
@@ -53,6 +76,7 @@ export function AdminCaseMultiSelect({
               cardSrc: item.cardSrc || item.listCover || item.cover || "",
             })),
           );
+          setAutoSlugs([]);
         }
       } catch {
         if (!cancelled) setError("Помилка мережі");
@@ -64,7 +88,7 @@ export function AdminCaseMultiSelect({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [serviceSlug]);
 
   useEffect(() => {
     if (!open) return;
@@ -88,36 +112,47 @@ export function AdminCaseMultiSelect({
     return map;
   }, [options]);
 
-  const selected = value.map(
+  const displaySlugs = custom ? value : autoSlugs;
+  const selected = displaySlugs.map(
     (slug) => bySlug.get(slug) ?? { slug, title: slug, cardSrc: "" },
   );
 
   const available = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const taken = new Set(displaySlugs);
     return options.filter((item) => {
-      if (value.includes(item.slug)) return false;
+      if (taken.has(item.slug)) return false;
       if (!q) return true;
       return (
         item.slug.toLowerCase().includes(q) || item.title.toLowerCase().includes(q)
       );
     });
-  }, [options, query, value]);
+  }, [options, query, displaySlugs]);
+
+  function ensureCustom(base: string[] = displaySlugs): string[] {
+    if (custom) return value;
+    onChange(base);
+    return base;
+  }
 
   function add(slug: string) {
-    if (value.includes(slug)) return;
-    onChange([...value, slug]);
+    const base = ensureCustom();
+    if (base.includes(slug)) return;
+    onChange([...base, slug]);
   }
 
   function remove(slug: string) {
-    onChange(value.filter((item) => item !== slug));
+    const base = ensureCustom();
+    onChange(base.filter((item) => item !== slug));
   }
 
   function move(slug: string, delta: -1 | 1) {
-    const index = value.indexOf(slug);
+    const base = ensureCustom();
+    const index = base.indexOf(slug);
     if (index < 0) return;
     const nextIndex = index + delta;
-    if (nextIndex < 0 || nextIndex >= value.length) return;
-    const next = [...value];
+    if (nextIndex < 0 || nextIndex >= base.length) return;
+    const next = [...base];
     const [item] = next.splice(index, 1);
     next.splice(nextIndex, 0, item);
     onChange(next);
@@ -125,31 +160,19 @@ export function AdminCaseMultiSelect({
 
   return (
     <div className="admin-case-multi" ref={rootRef}>
-      <div className="admin-case-multi-head">
-        <div>
-          <label className="admin-vis-label" htmlFor={listId}>
-            {label}
-          </label>
-          {hint ? (
-            <p className="admin-muted" style={{ margin: "4px 0 0" }}>
-              {hint}
-            </p>
-          ) : null}
-        </div>
-        <div className="admin-case-multi-actions">
-          <span className="admin-muted">
-            {value.length ? `Додано: ${value.length}` : "Автопідбір"}
-          </span>
-          {value.length ? (
-            <button
-              type="button"
-              className="admin-btn admin-btn-secondary"
-              onClick={() => onChange([])}
-            >
-              Очистити
-            </button>
-          ) : null}
-        </div>
+      <div className="admin-case-multi-toolbar">
+        <span className={`admin-case-multi-badge${custom ? " is-custom" : ""}`}>
+          {custom ? `Закріплено · ${value.length}` : `Зараз на сайті · авто · ${selected.length}`}
+        </span>
+        {custom ? (
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary"
+            onClick={() => onChange([])}
+          >
+            Повернути автопідбір
+          </button>
+        ) : null}
       </div>
 
       {loading && !options.length ? (
@@ -161,7 +184,7 @@ export function AdminCaseMultiSelect({
         <ul className="admin-case-multi-cards">
           {selected.map((item, index) => (
             <li key={item.slug} className="admin-case-multi-card">
-              <div className="admin-case-multi-thumb" aria-hidden={!item.cardSrc}>
+              <div className="admin-case-multi-thumb">
                 <AdminMediaPreview value={item.cardSrc} emptyLabel="Немає фото" />
               </div>
               <div className="admin-case-multi-card-body">
@@ -200,19 +223,15 @@ export function AdminCaseMultiSelect({
             </li>
           ))}
         </ul>
-      ) : (
-        <div className="admin-case-multi-empty">
-          Поки нічого не вибрано — на сайті покажеться автопідбір. Натисніть «Додати кейс»,
-          щоб задати свій список.
-        </div>
-      )}
+      ) : !loading ? (
+        <div className="admin-case-multi-empty">Немає кейсів для показу.</div>
+      ) : null}
 
       <button
         type="button"
         id={listId}
         className={`admin-case-multi-trigger${open ? " is-open" : ""}`}
         aria-expanded={open}
-        aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
       >
         <span>{open ? "Сховати каталог" : "Додати кейс"}</span>
@@ -220,23 +239,17 @@ export function AdminCaseMultiSelect({
       </button>
 
       {open ? (
-        <div className="admin-case-multi-picker" role="dialog" aria-label="Додати кейси">
-          <div className="admin-filters" style={{ marginBottom: 12 }}>
-            <input
-              className="admin-input"
-              placeholder="Пошук за назвою або slug…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              autoFocus
-            />
-          </div>
+        <div className="admin-case-multi-picker">
+          <input
+            className="admin-input"
+            placeholder="Пошук кейсу…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoFocus
+          />
           {!loading && available.length === 0 ? (
-            <p className="admin-muted" style={{ margin: 0 }}>
-              {options.length === 0
-                ? "Список кейсів порожній."
-                : query.trim()
-                  ? "Нічого не знайдено."
-                  : "Усі доступні кейси вже додані."}
+            <p className="admin-muted" style={{ margin: "10px 0 0" }}>
+              {query.trim() ? "Нічого не знайдено." : "Усі доступні кейси вже в списку."}
             </p>
           ) : null}
           <div className="admin-case-multi-picker-grid">

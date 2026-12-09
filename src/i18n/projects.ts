@@ -57,6 +57,16 @@ export function getProjects(locale: Locale): ProjectItem[] {
   return getCases(locale).slice(0, 6).map((caseItem) => toProjectItem(locale, caseItem));
 }
 
+/** Slugs currently shown when CMS has no explicit `caseSlugs` override. */
+export function getServiceAutoCaseSlugs(service: ServiceSlug): string[] {
+  const cases = getCases("uk");
+  const categories = SERVICE_CASE_CATEGORIES[service] ?? [];
+  const matched = cases.filter((item) =>
+    getCaseCategories(item.slug).some((category) => categories.includes(category)),
+  );
+  return (matched.length > 0 ? matched : cases).slice(0, 4).map((item) => item.slug);
+}
+
 export function getServiceProjects(
   locale: Locale,
   service: ServiceSlug,
@@ -64,20 +74,10 @@ export function getServiceProjects(
   const cases = getCases(locale);
   const bySlug = new Map(cases.map((item) => [item.slug, item]));
   const cmsSlugs = getServiceCaseSlugs(service);
+  const slugs = cmsSlugs ?? getServiceAutoCaseSlugs(service);
 
-  if (cmsSlugs) {
-    return cmsSlugs
-      .map((slug) => bySlug.get(slug))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((caseItem) => toProjectItem(locale, caseItem));
-  }
-
-  const categories = SERVICE_CASE_CATEGORIES[service];
-  const matched = cases.filter((item) =>
-    getCaseCategories(item.slug).some((category) => categories.includes(category)),
-  );
-
-  return (matched.length > 0 ? matched : cases)
-    .slice(0, 4)
+  return slugs
+    .map((slug) => bySlug.get(slug))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .map((caseItem) => toProjectItem(locale, caseItem));
 }
