@@ -3,19 +3,23 @@ export type ServicePrice = { from: number; to?: number };
 const amount = String.raw`(\d{1,3}(?:\s\d{3})+|\d+)`;
 const thousand = String.raw`(тис\.?|тыс\.?)?`;
 const currency = String.raw`(?:грн|₴|гривень|гривен)`;
-const rangeMark = String.raw`(?:до|\p{Pd})`;
+const rangeMark = String.raw`(?:\s*до\s*|\p{Pd})`;
 const perHour = String.raw`\s*(?:за|на|\/|в)\s*(?:одну\s|один\s)?(?:годин|час)`;
 
 /** "від 12 до 45 тис. грн", "35-150 тис. грн", "від 45 000 грн" and the same in ru. */
 const pricePattern = new RegExp(
   String.raw`(?<![\p{L}\d.,])(?:` +
-    String.raw`(?:(?:від|от)\s+)?${amount}\s*${thousand}\s*${currency}?\s*${rangeMark}\s*${amount}\s*${thousand}\s*${currency}` +
+    String.raw`(?:(?:від|от)\s+)?${amount}\s*${thousand}\s*${currency}?${rangeMark}${amount}\s*${thousand}\s*${currency}` +
     String.raw`|(?:від|от)\s+${amount}\s*${thousand}\s*${currency}` +
     String.raw`)(${perHour})?`,
   "giu",
 );
 
-const currencyPattern = /грн|₴|гривн|гривень|гривен/iu;
+const currencyPattern = /грн|₴|грив[не]|(?<!\p{L})uah(?!\p{L})|(?<=\d\s*(?:тис\.?|тыс\.?)?\s*)гр(?!\p{L})/iu;
+
+/** Anything outside these limits is a typo or not a price ("від 12 до 45 000 грн"). */
+const minPrice = 1000;
+const maxRangeRatio = 10;
 
 function toNumber(value: string, inThousands: boolean): number {
   return Number(value.replace(/\s/g, "")) * (inThousands ? 1000 : 1);
@@ -47,7 +51,10 @@ export function findServicePrice(...copy: unknown[]): ServicePrice | undefined {
             from: toNumber(low, Boolean(lowThousand || highThousand)),
             to: toNumber(high, Boolean(highThousand)),
           };
-      if (!price.from || (price.to !== undefined && price.to <= price.from)) return undefined;
+      if (price.from < minPrice) return undefined;
+      if (price.to && (price.to <= price.from || price.to > price.from * maxRangeRatio)) {
+        return undefined;
+      }
       found.set(`${price.from}-${price.to ?? ""}`, price);
     }
   }
