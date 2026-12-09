@@ -5,25 +5,25 @@ import { getServiceMeta, type ServiceSlug } from "@/i18n/services";
 import { getServiceMenuTitle } from "@/i18n/services-index";
 import { getServiceDetailPath, getServiceIndexPath } from "@/i18n/routing";
 import { resolvePageCopy } from "@/lib/json-ld";
-import { servicePrices } from "@/lib/service-prices";
+import type { ServicePrice } from "@/lib/service-prices";
 
 type ServicePageSchemaProps = {
   locale: Locale;
   dictionary: Dictionary;
   slug: ServiceSlug;
+  price?: ServicePrice;
 };
 
 export default function ServicePageSchema({
   locale,
   dictionary,
   slug,
+  price,
 }: ServicePageSchemaProps) {
   const pathname = getServiceDetailPath(locale, slug);
   const servicesPath = getServiceIndexPath(locale);
   const menuTitle = getServiceMenuTitle(locale, slug);
   const meta = resolvePageCopy(pathname, getServiceMeta(locale, slug));
-  // uk and ru only
-  const price = locale === "en" ? undefined : servicePrices[slug];
 
   return (
     <PageJsonLd

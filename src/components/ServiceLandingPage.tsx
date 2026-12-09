@@ -22,6 +22,7 @@ import { getServiceDetailPath, getServiceIndexPath } from "@/i18n/routing";
 import { getServiceMenuTitle } from "@/i18n/services-index";
 import type { ServiceSlug } from "@/i18n/services";
 import { imageSizes } from "@/lib/media";
+import { findServicePrice } from "@/lib/service-prices";
 import Link from "next/link";
 
 type ServiceLandingPageProps = {
@@ -370,7 +371,12 @@ export default function ServiceLandingPage({
 
   return (
     <>
-      <ServicePageSchema locale={locale} dictionary={dictionary} slug={serviceSlug} />
+      <ServicePageSchema
+        locale={locale}
+        dictionary={dictionary}
+        slug={serviceSlug}
+        price={findServicePrice(copy, seo)}
+      />
       <Header locale={locale} dictionary={dictionary} />
       <main className={isPrototypeLayout ? "sp sp--service-prototype" : "sp"}>
         <div className="sp-stage">

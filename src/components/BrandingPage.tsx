@@ -19,6 +19,7 @@ import { withCaseServiceReviews } from "@/i18n/service-reviews";
 import { getServiceIndexPath } from "@/i18n/routing";
 import { getServiceMenuTitle } from "@/i18n/services-index";
 import { imageSizes } from "@/lib/media";
+import { findServicePrice } from "@/lib/service-prices";
 import Link from "next/link";
 
 type BrandingPageProps = {
@@ -39,7 +40,12 @@ export default function BrandingPage({
 
   return (
     <>
-      <ServicePageSchema locale={locale} dictionary={dictionary} slug="branding" />
+      <ServicePageSchema
+        locale={locale}
+        dictionary={dictionary}
+        slug="branding"
+        price={findServicePrice(copy, seo)}
+      />
       <Header locale={locale} dictionary={dictionary} />
       <main className="sp">
         <div className="sp-stage">
