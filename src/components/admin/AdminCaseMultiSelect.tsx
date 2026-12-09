@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { AdminMediaPreview } from "@/components/admin/AdminMediaPreview";
 
 export type CaseOption = {
   slug: string;
   title: string;
+  cardSrc: string;
 };
 
 type Props = {
@@ -18,7 +20,7 @@ export function AdminCaseMultiSelect({
   value,
   onChange,
   label = "Кейси на сторінці",
-  hint = "Спільний список для всіх мов. Порожній список = автоматичний підбір за категорією.",
+  hint = "Спільний список для UK / EN / RU. Якщо порожньо — сайт сам підбирає кейси за категорією.",
 }: Props) {
   const listId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -37,7 +39,7 @@ export function AdminCaseMultiSelect({
         const response = await fetch("/api/admin/covers");
         const json = (await response.json()) as {
           ok?: boolean;
-          items?: Array<{ slug: string; title: string }>;
+          items?: Array<{ slug: string; title: string; cardSrc?: string; cover?: string; listCover?: string }>;
         };
         if (!response.ok || !json.ok || !Array.isArray(json.items)) {
           if (!cancelled) setError("Не вдалося завантажити список кейсів");
@@ -48,6 +50,7 @@ export function AdminCaseMultiSelect({
             json.items.map((item) => ({
               slug: item.slug,
               title: item.title || item.slug,
+              cardSrc: item.cardSrc || item.listCover || item.cover || "",
             })),
           );
         }
@@ -85,25 +88,28 @@ export function AdminCaseMultiSelect({
     return map;
   }, [options]);
 
-  const filtered = useMemo(() => {
+  const selected = value.map(
+    (slug) => bySlug.get(slug) ?? { slug, title: slug, cardSrc: "" },
+  );
+
+  const available = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter(
-      (item) =>
-        item.slug.toLowerCase().includes(q) || item.title.toLowerCase().includes(q),
-    );
-  }, [options, query]);
+    return options.filter((item) => {
+      if (value.includes(item.slug)) return false;
+      if (!q) return true;
+      return (
+        item.slug.toLowerCase().includes(q) || item.title.toLowerCase().includes(q)
+      );
+    });
+  }, [options, query, value]);
 
-  const selected = value
-    .map((slug) => bySlug.get(slug) ?? { slug, title: slug })
-    .filter(Boolean);
-
-  function toggle(slug: string) {
-    if (value.includes(slug)) {
-      onChange(value.filter((item) => item !== slug));
-      return;
-    }
+  function add(slug: string) {
+    if (value.includes(slug)) return;
     onChange([...value, slug]);
+  }
+
+  function remove(slug: string) {
+    onChange(value.filter((item) => item !== slug));
   }
 
   function move(slug: string, delta: -1 | 1) {
@@ -124,10 +130,16 @@ export function AdminCaseMultiSelect({
           <label className="admin-vis-label" htmlFor={listId}>
             {label}
           </label>
-          {hint ? <p className="admin-muted" style={{ margin: "4px 0 0" }}>{hint}</p> : null}
+          {hint ? (
+            <p className="admin-muted" style={{ margin: "4px 0 0" }}>
+              {hint}
+            </p>
+          ) : null}
         </div>
         <div className="admin-case-multi-actions">
-          <span className="admin-muted">{value.length ? `Обрано: ${value.length}` : "Автопідбір"}</span>
+          <span className="admin-muted">
+            {value.length ? `Додано: ${value.length}` : "Автопідбір"}
+          </span>
           {value.length ? (
             <button
               type="button"
@@ -140,95 +152,112 @@ export function AdminCaseMultiSelect({
         </div>
       </div>
 
+      {loading && !options.length ? (
+        <p className="admin-muted">Завантаження кейсів…</p>
+      ) : null}
+      {error ? <p className="admin-error">{error}</p> : null}
+
       {selected.length ? (
-        <ul className="admin-case-multi-selected">
+        <ul className="admin-case-multi-cards">
           {selected.map((item, index) => (
-            <li key={item.slug}>
-              <span className="admin-case-multi-selected-copy">
-                <strong>{item.title}</strong>
-                <code>{item.slug}</code>
-              </span>
-              <span className="admin-case-multi-selected-controls">
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-secondary"
-                  disabled={index === 0}
-                  aria-label="Вище"
-                  onClick={() => move(item.slug, -1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-secondary"
-                  disabled={index === selected.length - 1}
-                  aria-label="Нижче"
-                  onClick={() => move(item.slug, 1)}
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-secondary"
-                  aria-label="Прибрати"
-                  onClick={() => toggle(item.slug)}
-                >
-                  ×
-                </button>
-              </span>
+            <li key={item.slug} className="admin-case-multi-card">
+              <div className="admin-case-multi-thumb" aria-hidden={!item.cardSrc}>
+                <AdminMediaPreview value={item.cardSrc} emptyLabel="Немає фото" />
+              </div>
+              <div className="admin-case-multi-card-body">
+                <div className="admin-case-multi-card-copy">
+                  <strong>{item.title}</strong>
+                  <code>{item.slug}</code>
+                </div>
+                <div className="admin-case-multi-card-controls">
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-secondary"
+                    disabled={index === 0}
+                    aria-label="Вище"
+                    onClick={() => move(item.slug, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-secondary"
+                    disabled={index === selected.length - 1}
+                    aria-label="Нижче"
+                    onClick={() => move(item.slug, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-secondary"
+                    onClick={() => remove(item.slug)}
+                  >
+                    Прибрати
+                  </button>
+                </div>
+              </div>
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <div className="admin-case-multi-empty">
+          Поки нічого не вибрано — на сайті покажеться автопідбір. Натисніть «Додати кейс»,
+          щоб задати свій список.
+        </div>
+      )}
 
       <button
         type="button"
         id={listId}
         className={`admin-case-multi-trigger${open ? " is-open" : ""}`}
         aria-expanded={open}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
       >
-        <span>{open ? "Сховати список кейсів" : "Обрати кейси…"}</span>
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <span>{open ? "Сховати каталог" : "Додати кейс"}</span>
+        <span aria-hidden="true">{open ? "▴" : "+"}</span>
       </button>
 
       {open ? (
-        <div className="admin-case-multi-dropdown" role="listbox" aria-multiselectable="true">
-          <div className="admin-filters" style={{ marginBottom: 10 }}>
+        <div className="admin-case-multi-picker" role="dialog" aria-label="Додати кейси">
+          <div className="admin-filters" style={{ marginBottom: 12 }}>
             <input
               className="admin-input"
-              placeholder="Пошук кейсу…"
+              placeholder="Пошук за назвою або slug…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               autoFocus
             />
           </div>
-          {loading ? <p className="admin-muted">Завантаження…</p> : null}
-          {error ? <p className="admin-error">{error}</p> : null}
-          {!loading && !error && filtered.length === 0 ? (
-            <p className="admin-muted">Нічого не знайдено.</p>
+          {!loading && available.length === 0 ? (
+            <p className="admin-muted" style={{ margin: 0 }}>
+              {options.length === 0
+                ? "Список кейсів порожній."
+                : query.trim()
+                  ? "Нічого не знайдено."
+                  : "Усі доступні кейси вже додані."}
+            </p>
           ) : null}
-          <ul className="admin-case-multi-options">
-            {filtered.map((item) => {
-              const checked = value.includes(item.slug);
-              return (
-                <li key={item.slug}>
-                  <label className={`admin-case-multi-option${checked ? " is-checked" : ""}`}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggle(item.slug)}
-                    />
-                    <span>
-                      <strong>{item.title}</strong>
-                      <code>{item.slug}</code>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="admin-case-multi-picker-grid">
+            {available.map((item) => (
+              <button
+                key={item.slug}
+                type="button"
+                className="admin-case-multi-pick"
+                onClick={() => add(item.slug)}
+              >
+                <span className="admin-case-multi-thumb">
+                  <AdminMediaPreview value={item.cardSrc} emptyLabel="Немає фото" />
+                </span>
+                <span className="admin-case-multi-pick-copy">
+                  <strong>{item.title}</strong>
+                  <code>{item.slug}</code>
+                  <span className="admin-case-multi-pick-add">Додати</span>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </div>

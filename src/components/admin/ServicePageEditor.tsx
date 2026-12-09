@@ -108,6 +108,23 @@ export function ServicePageEditor({ value, onChange }: Props) {
 
   return (
     <AdminPageEditorShell locale={locale} onLocaleChange={setLocale}>
+      <AdminEditorSection
+        title="Кейси на цій послузі"
+        description="Додайте проєкти з фото. Порядок у списку = порядок на сайті."
+      >
+        <AdminCaseMultiSelect value={caseSlugs} onChange={setCaseSlugs} />
+        <AdminTextField
+          label="Заголовок блоку кейсів"
+          value={asString(copy.casesTitle)}
+          onChange={(casesTitle) => setField("casesTitle", casesTitle)}
+        />
+        <AdminTextField
+          label="Підзаголовок блоку кейсів"
+          value={asString(copy.casesSubtitle)}
+          onChange={(casesSubtitle) => setField("casesSubtitle", casesSubtitle)}
+        />
+      </AdminEditorSection>
+
       <AdminEditorSection title="Hero" description="Головний екран послуги">
         <AdminTextField
           label="Eyebrow"
@@ -157,23 +174,6 @@ export function ServicePageEditor({ value, onChange }: Props) {
           value={asString(copy.heroCaption)}
           onChange={(heroCaption) => setField("heroCaption", heroCaption)}
         />
-      </AdminEditorSection>
-
-      <AdminEditorSection
-        title="Кейси"
-        description="Які проєкти показувати в блоці кейсів на цій послузі."
-      >
-        <AdminTextField
-          label="Заголовок блоку кейсів"
-          value={asString(copy.casesTitle)}
-          onChange={(casesTitle) => setField("casesTitle", casesTitle)}
-        />
-        <AdminTextField
-          label="Підзаголовок блоку кейсів"
-          value={asString(copy.casesSubtitle)}
-          onChange={(casesSubtitle) => setField("casesSubtitle", casesSubtitle)}
-        />
-        <AdminCaseMultiSelect value={caseSlugs} onChange={setCaseSlugs} />
       </AdminEditorSection>
 
       <AdminEditorSection title="Метрики">

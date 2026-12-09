@@ -1373,7 +1373,7 @@
 .admin-case-multi {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .admin-case-multi-head {
@@ -1391,119 +1391,147 @@
   gap: 8px;
 }
 
+.admin-case-multi-empty {
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted, #6b655e);
+  line-height: 1.45;
+}
+
+.admin-case-multi-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.admin-case-multi-card,
+.admin-case-multi-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px;
+  background: #fff;
+  text-align: left;
+}
+
+.admin-case-multi-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f3f4f6;
+  border: 1px solid var(--line);
+}
+
+.admin-case-multi-thumb img,
+.admin-case-multi-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin-case-multi-card-body,
+.admin-case-multi-pick-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-case-multi-card-copy,
+.admin-case-multi-pick-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-case-multi-card-copy strong,
+.admin-case-multi-pick-copy strong {
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.admin-case-multi-card-copy code,
+.admin-case-multi-pick-copy code {
+  font-size: 0.75rem;
+  color: var(--muted, #6b655e);
+  overflow-wrap: anywhere;
+}
+
+.admin-case-multi-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-case-multi-card-controls .admin-btn {
+  min-width: 36px;
+  padding: 8px 10px;
+}
+
 .admin-case-multi-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--accent);
   border-radius: 14px;
-  background: #fff;
+  background: rgba(255, 113, 0, 0.08);
   color: var(--text);
   padding: 12px 14px;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .admin-case-multi-trigger:hover,
 .admin-case-multi-trigger.is-open {
-  border-color: var(--accent);
+  background: rgba(255, 113, 0, 0.14);
 }
 
-.admin-case-multi-dropdown {
+.admin-case-multi-picker {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: #fff;
-  padding: 12px;
-  max-height: 360px;
+  padding: 14px;
+  max-height: 520px;
   overflow: auto;
   box-shadow: 0 12px 32px rgba(20, 16, 12, 0.08);
 }
 
-.admin-case-multi-options {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.admin-case-multi-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
 }
 
-.admin-case-multi-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
+.admin-case-multi-pick {
   cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
-.admin-case-multi-option:hover,
-.admin-case-multi-option.is-checked {
-  background: rgba(255, 113, 0, 0.08);
+.admin-case-multi-pick:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
 }
 
-.admin-case-multi-option input {
-  margin-top: 3px;
-}
-
-.admin-case-multi-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.admin-case-multi-option strong {
-  font-size: 0.95rem;
-}
-
-.admin-case-multi-option code,
-.admin-case-multi-selected-copy code {
-  font-size: 0.78rem;
-  color: var(--muted, #6b655e);
-}
-
-.admin-case-multi-selected {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.admin-case-multi-selected li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.admin-case-multi-selected-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.admin-case-multi-selected-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.admin-case-multi-selected-controls .admin-btn {
-  min-width: 36px;
-  padding: 8px 10px;
+.admin-case-multi-pick-add {
+  display: inline-flex;
+  margin-top: 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 .admin-editor-block-card-head {
