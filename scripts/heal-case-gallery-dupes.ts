@@ -115,10 +115,19 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
   });
   if (!corrupted.length) return false;
 
-  const healthyLocale = LOCALES.find((locale) => {
-    const stats = localeStats[locale];
-    return stats.total >= 3 && stats.ratio >= 0.75;
-  });
+  // Prefer a healthy locale that still has admin uploads over asset-only ones.
+  const healthyLocale =
+    LOCALES.find((locale) => {
+      const stats = localeStats[locale];
+      if (!(stats.total >= 3 && stats.ratio >= 0.75)) return false;
+      const data = doc[locale];
+      const blocks = isPlainObject(data) ? data.blocks : undefined;
+      return flattenGallerySrcs(blocks).some((src) => src.includes("/uploads/cms/"));
+    }) ??
+    LOCALES.find((locale) => {
+      const stats = localeStats[locale];
+      return stats.total >= 3 && stats.ratio >= 0.75;
+    });
 
   console.log(
     path.basename(filePath, ".json"),
@@ -138,11 +147,30 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
   const codeMedia = codeShared && Array.isArray(codeShared.media)
     ? codeShared.media.filter((item): item is string => typeof item === "string")
     : [];
+  const mediaHasUploads = media.some((src) => src.includes("/uploads/cms/"));
 
-  // If shared.media itself collapsed to one file, restore the list from code.
-  if (mediaStats.total >= 3 && mediaStats.ratio <= 0.35 && codeMedia.length) {
-    doc.shared = { ...shared, media: codeMedia };
-    console.log(`  restored shared.media from code (${codeMedia.length})`);
+  // If shared.media collapsed, prefer a healthy locale's gallery srcs over repo assets.
+  // Never wipe remaining /uploads/cms paths with /assets from code.
+  if (mediaStats.total >= 3 && mediaStats.ratio <= 0.35) {
+    if (healthyLocale && isPlainObject(doc[healthyLocale])) {
+      const fromLocale = flattenGallerySrcs(
+        (doc[healthyLocale] as Record<string, unknown>).blocks,
+      );
+      if (fromLocale.length >= 3 && uniqueRatio(fromLocale).ratio >= 0.75) {
+        doc.shared = { ...shared, media: fromLocale };
+        console.log(`  restored shared.media from ${healthyLocale} (${fromLocale.length})`);
+      } else if (!mediaHasUploads && codeMedia.length) {
+        doc.shared = { ...shared, media: codeMedia };
+        console.log(`  restored shared.media from code (${codeMedia.length})`);
+      } else {
+        console.log(`  keep shared.media (uploads present or no healthy source)`);
+      }
+    } else if (!mediaHasUploads && codeMedia.length) {
+      doc.shared = { ...shared, media: codeMedia };
+      console.log(`  restored shared.media from code (${codeMedia.length})`);
+    } else {
+      console.log(`  keep shared.media (uploads present or no healthy source)`);
+    }
   }
 
   const effectiveMedia = Array.isArray((doc.shared as Record<string, unknown> | undefined)?.media)
@@ -151,6 +179,10 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
       )
     : media;
   const effectiveMediaStats = uniqueRatio(effectiveMedia);
+  const localeHasUploads = (locale: Locale) =>
+    flattenGallerySrcs(
+      isPlainObject(doc[locale]) ? (doc[locale] as Record<string, unknown>).blocks : undefined,
+    ).some((src) => src.includes("/uploads/cms/"));
 
   let changed = false;
   for (const locale of corrupted) {
@@ -164,14 +196,15 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
     } else if (healthyLocale && isPlainObject(doc[healthyLocale])) {
       nextBlocks = copyGallerySrcs(doc[healthyLocale].blocks, data.blocks);
       source = healthyLocale;
-    } else if (fromCode && isPlainObject(fromCode[locale])) {
+    } else if (!localeHasUploads(locale) && fromCode && isPlainObject(fromCode[locale])) {
+      // Last resort only when this locale has no admin uploads left.
       nextBlocks = copyGallerySrcs(
         (fromCode[locale] as Record<string, unknown>).blocks,
         data.blocks,
       );
       source = "code";
     } else {
-      console.log(`  skip ${locale}: no healthy source`);
+      console.log(`  skip ${locale}: no healthy source (refusing to wipe uploads)`);
       continue;
     }
     doc[locale] = { ...data, blocks: nextBlocks };

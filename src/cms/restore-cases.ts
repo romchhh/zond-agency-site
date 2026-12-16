@@ -48,6 +48,35 @@ function restoreBlocks(
   });
 }
 
+/** Copy gallery srcs from a healthy locale onto another locale's block structure. */
+function copyGallerySrcs(
+  fromBlocks: CaseVisualBlock[] | undefined,
+  toBlocks: CaseVisualBlock[] | undefined,
+): CaseVisualBlock[] | undefined {
+  if (!Array.isArray(fromBlocks) || !Array.isArray(toBlocks)) return toBlocks;
+  const srcs: string[] = [];
+  for (const block of fromBlocks) {
+    if (block.type !== "gallery") continue;
+    for (const image of block.images) {
+      if (image?.src) srcs.push(image.src);
+    }
+  }
+  if (!srcs.length) return toBlocks;
+  let cursor = 0;
+  return toBlocks.map((block) => {
+    if (block.type !== "gallery") return block;
+    return {
+      ...block,
+      images: block.images.map((image) => {
+        const nextSrc = srcs[cursor];
+        cursor += 1;
+        if (!nextSrc) return image;
+        return { ...image, src: nextSrc };
+      }),
+    };
+  });
+}
+
 function isCmsUpload(src: string | undefined): boolean {
   return typeof src === "string" && src.includes("/uploads/cms/");
 }
@@ -58,9 +87,14 @@ function preferMedia(current: string | undefined, fromCode: string | undefined):
   return fromCode ?? current;
 }
 
+/**
+ * Keep CMS media lists that still have admin uploads — even when corrupted
+ * (duplicates). Never fall back to repo `/assets` while uploads remain;
+ * healing belongs to heal-case-gallery-dupes / backup restore.
+ */
 function preferMediaList(current: string[] | undefined, fromCode: string[] | undefined): string[] | undefined {
-  if (mediaListLooksCorrupted(current)) return fromCode ?? current;
   if (Array.isArray(current) && current.some(isCmsUpload)) return current;
+  if (mediaListLooksCorrupted(current)) return fromCode ?? current;
   return fromCode ?? current;
 }
 
@@ -89,10 +123,55 @@ function mediaListLooksCorrupted(media: string[] | undefined): boolean {
   return unique / media.length <= 0.35;
 }
 
-function restoreCatalogItem(current: CaseItem | undefined, fromCode: CaseItem): CaseItem {
+function galleryIsHealthy(blocks: CaseVisualBlock[] | undefined): boolean {
+  if (!Array.isArray(blocks)) return false;
+  const srcs: string[] = [];
+  for (const block of blocks) {
+    if (block.type !== "gallery") continue;
+    for (const image of block.images) {
+      if (image?.src) srcs.push(mediaMatchKey(image.src));
+    }
+  }
+  if (srcs.length < 3) return false;
+  return new Set(srcs).size / srcs.length >= 0.75;
+}
+
+/**
+ * Pick gallery blocks for a locale without wiping admin uploads.
+ * - Healthy (or any upload-bearing) CMS blocks win over code assets.
+ * - Corrupted upload galleries stay as-is (heal/backup tools fix them).
+ * - Corrupted non-upload galleries may copy from a healthy sibling locale.
+ * - Only fall back to repo assets when CMS has no uploads at all.
+ */
+function resolveBlocks(options: {
+  current: CaseVisualBlock[] | undefined;
+  fromCode: CaseVisualBlock[] | undefined;
+  siblingHealthy?: CaseVisualBlock[] | undefined;
+}): CaseVisualBlock[] | undefined {
+  const { current, fromCode, siblingHealthy } = options;
+  const hasUploads = blocksHaveUploads(current);
+  const corrupted = galleryLooksCorrupted(current);
+
+  if (hasUploads) {
+    // Never replace admin uploads with /assets from code.
+    return current;
+  }
+  if (!corrupted && Array.isArray(current) && current.length) {
+    return current;
+  }
+  if (siblingHealthy && galleryIsHealthy(siblingHealthy)) {
+    return copyGallerySrcs(siblingHealthy, current ?? fromCode) ?? siblingHealthy;
+  }
+  return restoreBlocks(fromCode, current);
+}
+
+function restoreCatalogItem(
+  current: CaseItem | undefined,
+  fromCode: CaseItem,
+  siblingHealthyBlocks?: CaseVisualBlock[],
+): CaseItem {
   if (!current) return { ...fromCode };
-  const corruptedGallery = galleryLooksCorrupted(current.blocks);
-  const keepUploadBlocks = blocksHaveUploads(current.blocks) && !corruptedGallery;
+  const keepUploadBody = blocksHaveUploads(current.blocks) || !galleryLooksCorrupted(current.blocks);
   return {
     ...fromCode,
     // Keep edited copy; keep /uploads/cms media from CMS when present.
@@ -105,8 +184,14 @@ function restoreCatalogItem(current: CaseItem | undefined, fromCode: CaseItem): 
     listCover: preferMedia(current.listCover, fromCode.listCover),
     media: preferMediaList(current.media, fromCode.media) ?? fromCode.media,
     theme: fromCode.theme ?? current.theme,
-    body: keepUploadBlocks ? (current.body ?? fromCode.body) : (fromCode.body ?? current.body),
-    blocks: keepUploadBlocks ? current.blocks : restoreBlocks(fromCode.blocks, current.blocks),
+    body: keepUploadBody || blocksHaveUploads(current.blocks)
+      ? (current.body ?? fromCode.body)
+      : (fromCode.body ?? current.body),
+    blocks: resolveBlocks({
+      current: current.blocks,
+      fromCode: fromCode.blocks,
+      siblingHealthy: siblingHealthyBlocks,
+    }),
   };
 }
 
@@ -136,11 +221,21 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
     const seen = new Set<string>();
     const next: CaseItem[] = [];
 
+    // Precompute healthy galleries per slug across all catalog locales for sibling heal.
+    const healthyBySlug = new Map<string, CaseVisualBlock[]>();
+    for (const peer of locales) {
+      const peerItems = peer === locale ? fromCms : ((await readCmsDoc<CaseItem[]>(`cases/catalog/${peer}`)) ?? []);
+      for (const item of peerItems) {
+        if (!item?.slug || healthyBySlug.has(item.slug)) continue;
+        if (galleryIsHealthy(item.blocks)) healthyBySlug.set(item.slug, item.blocks!);
+      }
+    }
+
     for (const item of fallback) {
-      next.push(restoreCatalogItem(bySlug.get(item.slug), item));
+      next.push(restoreCatalogItem(bySlug.get(item.slug), item, healthyBySlug.get(item.slug)));
       seen.add(item.slug);
     }
-    // Custom cases not in the repo catalog stay, but strip upload covers if they match a code case — already handled.
+    // Custom cases not in the repo catalog stay.
     for (const item of fromCms) {
       if (!item?.slug || seen.has(item.slug)) continue;
       next.push(item);
@@ -167,6 +262,20 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
       typeof existing.shared === "object" && existing.shared
         ? (existing.shared as Record<string, unknown>)
         : {};
+
+    // Find a healthy locale gallery (prefer ones with uploads) before touching anything.
+    let siblingHealthy: CaseVisualBlock[] | undefined;
+    for (const locale of locales) {
+      const loc = existing[locale];
+      if (!loc || typeof loc !== "object") continue;
+      const blocks = (loc as Record<string, unknown>).blocks as CaseVisualBlock[] | undefined;
+      if (!galleryIsHealthy(blocks)) continue;
+      if (!siblingHealthy || blocksHaveUploads(blocks)) {
+        siblingHealthy = blocks;
+        if (blocksHaveUploads(blocks)) break;
+      }
+    }
+
     const next: Record<string, unknown> = {
       ...existing,
       shared: {
@@ -199,8 +308,14 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
           : {};
       const currentBlocks = currentLocale.blocks as CaseVisualBlock[] | undefined;
       const codeBlocks = codeLocale.blocks as CaseVisualBlock[] | undefined;
-      const corruptedGallery = galleryLooksCorrupted(currentBlocks);
-      const keepUploadBlocks = blocksHaveUploads(currentBlocks) && !corruptedGallery;
+      const resolved = resolveBlocks({
+        current: currentBlocks,
+        fromCode: codeBlocks,
+        siblingHealthy,
+      });
+      const keepCmsBody =
+        blocksHaveUploads(currentBlocks) ||
+        (!galleryLooksCorrupted(currentBlocks) && Array.isArray(currentBlocks));
       next[locale] = {
         ...currentLocale,
         // Text stays if already edited.
@@ -209,12 +324,10 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
         tagline: currentLocale.tagline ?? codeLocale.tagline,
         serviceTag: currentLocale.serviceTag ?? codeLocale.serviceTag,
         cardDescription: currentLocale.cardDescription ?? codeLocale.cardDescription,
-        body: keepUploadBlocks
+        body: keepCmsBody
           ? (currentLocale.body ?? codeLocale.body)
           : (codeLocale.body ?? currentLocale.body),
-        blocks: keepUploadBlocks
-          ? currentBlocks
-          : restoreBlocks(codeBlocks, currentBlocks),
+        blocks: resolved,
       };
     }
 
