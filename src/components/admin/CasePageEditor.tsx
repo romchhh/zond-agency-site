@@ -18,12 +18,10 @@ import type {
 import {
   applyCaptionToBlocks,
   captionsFromBlocks,
-  gallerySrcsMatchMedia,
   mediaMatchKey,
   normalizeCaptionEntry,
   stripBannerFromGalleryBlocks,
   stripBannerFromMediaList,
-  syncGallerySrcsFromMedia,
   type LocalizedCaption,
   type MediaCaptionsStore,
 } from "@/lib/admin/media-captions";
@@ -175,46 +173,47 @@ export function CasePageEditor({ value, onChange }: Props) {
   const doc = asDoc(value);
   const shared = doc.shared ?? {};
   const localeData = doc[locale] ?? {};
-  const media = Array.isArray(shared.media) ? shared.media : EMPTY_MEDIA;
+  const rawMedia = Array.isArray(shared.media) ? shared.media : EMPTY_MEDIA;
+  // Never show or edit cover/listCover inside the gallery strip.
+  const media = useMemo(
+    () => stripBannerFromMediaList(rawMedia, shared.cover, shared.listCover),
+    [rawMedia, shared.cover, shared.listCover],
+  );
   const storedCaptions = isPlainObject(shared.mediaCaptions)
     ? (shared.mediaCaptions as MediaCaptionsStore)
     : {};
 
-  // shared.media is canonical for galleries; cover/listCover stay out of media.
+  // Persist banner strip only — do NOT rewrite all gallery slots from media here
+  // (that was pulling listCover/cover back in as gallery[0] when media was dirty).
   useEffect(() => {
     const cover = shared.cover;
     const listCover = shared.listCover;
-    const cleanedMedia = stripBannerFromMediaList(media, cover, listCover);
+    const cleanedMedia = stripBannerFromMediaList(rawMedia, cover, listCover);
     let nextDoc: CaseBodyDoc | null = null;
 
-    if (cleanedMedia !== media) {
+    if (cleanedMedia !== rawMedia) {
       nextDoc = {
         ...doc,
         shared: { ...shared, media: cleanedMedia },
       };
     }
 
-    const mediaForBlocks = cleanedMedia;
     for (const loc of locales) {
       const data = (nextDoc ?? doc)[loc];
       if (!data?.blocks) continue;
-      let blocks = stripBannerFromGalleryBlocks(
+      const blocks = stripBannerFromGalleryBlocks(
         data.blocks,
         cover,
         listCover,
       ) as CaseVisualBlock[];
-      if (mediaForBlocks.length && !gallerySrcsMatchMedia(blocks, mediaForBlocks)) {
-        blocks = syncGallerySrcsFromMedia(blocks, mediaForBlocks) as CaseVisualBlock[];
-      }
       if (blocks === data.blocks) continue;
       if (!nextDoc) nextDoc = { ...doc };
       nextDoc[loc] = { ...data, blocks };
     }
 
     if (nextDoc) onChange(nextDoc);
-    // shared object identity changes often; cover/listCover + media are the inputs that matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional narrow deps
-  }, [doc, media, onChange, shared.cover, shared.listCover]);
+  }, [doc, rawMedia, onChange, shared.cover, shared.listCover]);
 
   /** Captions live in gallery blocks per locale; mediaCaptions is optional overlay. */
   const captionMap = useMemo(() => {
@@ -255,6 +254,13 @@ export function CasePageEditor({ value, onChange }: Props) {
 
   function replaceMediaAt(index: number, url: string) {
     const prev = media[index];
+    // Refuse to park the page/card banner inside the gallery list.
+    if (
+      (shared.cover && mediaMatchKey(url) === mediaMatchKey(shared.cover)) ||
+      (shared.listCover && mediaMatchKey(url) === mediaMatchKey(shared.listCover))
+    ) {
+      return;
+    }
     const nextMedia = [...media];
     nextMedia[index] = url;
     let nextCaptions = { ...storedCaptions };
@@ -311,7 +317,11 @@ export function CasePageEditor({ value, onChange }: Props) {
   }
 
   function addMedia(urls: string[]) {
-    const unique = urls.filter(Boolean);
+    const unique = stripBannerFromMediaList(
+      urls.filter(Boolean),
+      shared.cover,
+      shared.listCover,
+    ).filter((url) => !media.some((item) => mediaMatchKey(item) === mediaMatchKey(url)));
     if (!unique.length) return;
     const nextDoc: CaseBodyDoc = {
       ...doc,

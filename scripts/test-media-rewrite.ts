@@ -244,4 +244,44 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
   assert(stripped[0]!.images[0]!.src.includes("02"), "02 remains");
 }
 
+// 12) listCover (card) must not survive as media[0] / gallery[0].
+{
+  const mediaList = [
+    "/assets/cases/home-hub/cover.mp4",
+    "media/home-hub/02.jpg",
+    "media/home-hub/03.jpg",
+  ];
+  const cleaned = stripBannerFromMediaList(
+    mediaList,
+    "/assets/cases/home-hub/01.jpg",
+    "assets/cases/home-hub/cover.mp4", // missing leading slash variant
+  );
+  assert(cleaned.length === 2, "listCover stripped");
+  assert(!cleaned.some((s) => s.includes("cover.mp4")), "no cover.mp4 in media");
+  const prev = {
+    shared: {
+      media: mediaList,
+      cover: "/assets/cases/home-hub/01.jpg",
+      listCover: "/assets/cases/home-hub/cover.mp4",
+    },
+    uk: {
+      blocks: [
+        {
+          type: "gallery",
+          images: [
+            { src: "/assets/cases/home-hub/cover.mp4" },
+            { src: "/assets/cases/home-hub/02.jpg" },
+          ],
+        },
+      ],
+    },
+  };
+  const out = applyBodyDocMediaEdits(prev, prev) as typeof prev;
+  const sharedMedia = (out.shared as { media: string[] }).media;
+  assert(!sharedMedia.some((s) => s.includes("cover.mp4")), "saved media clean");
+  const list = flatSrcs(out.uk.blocks as typeof blocks);
+  assert(!list.some((s) => s.includes("cover.mp4")), "saved gallery clean");
+  assert(list[0]?.includes("02.jpg"), "gallery starts at 02");
+}
+
 console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

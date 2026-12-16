@@ -10,6 +10,8 @@ export function mediaMatchKey(path: string): string {
     .replace(/[?#].*$/, "")
     .replace(/^https?:\/\/[^/]+/i, "")
     .replace(/^\/assets\/cases\//i, "")
+    .replace(/^assets\/cases\//i, "")
+    .replace(/^\/media\//i, "")
     .replace(/^media\//i, "")
     .replace(/^\//, "")
     .toLowerCase();
@@ -366,6 +368,7 @@ export function applyCaseMediaEdits<T extends object>(prev: T | undefined, next:
       blocks = replaceGallerySrcAt(blocks, index, from, to);
     }
   }
+  blocks = stripBannerFromGalleryBlocks(blocks, cover, listCover);
   if (
     blocks === incoming.blocks &&
     body === incoming.body &&
@@ -427,6 +430,8 @@ export function applyBodyDocMediaEdits(prev: unknown, next: unknown): unknown {
     if (cleanedMedia.length) {
       blocks = syncGallerySrcsFromMedia(blocks, cleanedMedia);
     }
+    // Sync can reintroduce a banner if media was briefly dirty — strip again.
+    blocks = stripBannerFromGalleryBlocks(blocks, cover, listCover);
     if (blocks === localeData.blocks && body === localeData.body) continue;
     out[locale] = { ...localeData, blocks, body };
     changed = true;
