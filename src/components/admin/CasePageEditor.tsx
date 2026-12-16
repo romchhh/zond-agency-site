@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminMediaField } from "@/components/admin/AdminMediaField";
 import {
   AdminEditorSection,
@@ -18,8 +18,10 @@ import type {
 import {
   applyCaptionToBlocks,
   captionsFromBlocks,
+  gallerySrcsMatchMedia,
   mediaMatchKey,
   normalizeCaptionEntry,
+  syncGallerySrcsFromMedia,
   type LocalizedCaption,
   type MediaCaptionsStore,
 } from "@/lib/admin/media-captions";
@@ -52,6 +54,8 @@ type Props = {
   value: unknown;
   onChange: (next: unknown) => void;
 };
+
+const EMPTY_MEDIA: string[] = [];
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -169,10 +173,27 @@ export function CasePageEditor({ value, onChange }: Props) {
   const doc = asDoc(value);
   const shared = doc.shared ?? {};
   const localeData = doc[locale] ?? {};
-  const media = Array.isArray(shared.media) ? shared.media : [];
+  const media = Array.isArray(shared.media) ? shared.media : EMPTY_MEDIA;
   const storedCaptions = isPlainObject(shared.mediaCaptions)
     ? (shared.mediaCaptions as MediaCaptionsStore)
     : {};
+
+  // shared.media is canonical — pull block galleries back in sync so the
+  // page blocks below (and the public case page) show the same photos.
+  useEffect(() => {
+    if (!media.length) return;
+    let nextDoc: CaseBodyDoc | null = null;
+    for (const loc of locales) {
+      const data = (nextDoc ?? doc)[loc];
+      if (!data?.blocks) continue;
+      if (gallerySrcsMatchMedia(data.blocks, media)) continue;
+      const synced = syncGallerySrcsFromMedia(data.blocks, media) as CaseVisualBlock[];
+      if (synced === data.blocks) continue;
+      if (!nextDoc) nextDoc = { ...doc };
+      nextDoc[loc] = { ...data, blocks: synced };
+    }
+    if (nextDoc) onChange(nextDoc);
+  }, [doc, media, onChange]);
 
   /** Captions live in gallery blocks per locale; mediaCaptions is optional overlay. */
   const captionMap = useMemo(() => {

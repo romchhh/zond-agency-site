@@ -4,6 +4,8 @@ import {
   applyBodyDocMediaEdits,
   applyCaseMediaEdits,
   mediaMatchKey,
+  syncGallerySrcsFromMedia,
+  gallerySrcsMatchMedia,
 } from "../src/lib/admin/media-captions";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -168,6 +170,48 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
     flatSrcs(prefixed).every((s) => s.includes("home-hub")),
     "folder-like from ignored",
   );
+}
+
+// 9) shared.media healthy + corrupted blocks → save syncs without mediaChanges.
+{
+  const goodMedia = ["media/a.jpg", "media/b.jpg", "media/c.jpg"];
+  const badBlocks = [
+    {
+      type: "gallery",
+      images: [
+        { src: "/uploads/cms/SAME.jpg", caption: "keep" },
+        { src: "/uploads/cms/SAME.jpg" },
+        { src: "/uploads/cms/SAME.jpg" },
+      ],
+    },
+  ];
+  const prev = {
+    shared: { media: goodMedia },
+    uk: { blocks: badBlocks },
+  };
+  const next = {
+    shared: { media: goodMedia },
+    uk: { blocks: badBlocks },
+  };
+  const out = applyBodyDocMediaEdits(prev, next) as typeof prev;
+  const list = flatSrcs(out.uk.blocks as typeof badBlocks);
+  assert(list[0]?.includes("a.jpg"), "sync slot0");
+  assert(list[1]?.includes("b.jpg"), "sync slot1");
+  assert(list[2]?.includes("c.jpg"), "sync slot2");
+  assert(
+    (out.uk.blocks as typeof badBlocks)[0]!.images[0]!.caption === "keep",
+    "caption kept",
+  );
+  assert(gallerySrcsMatchMedia(out.uk.blocks, goodMedia), "match after sync");
+}
+
+// 10) syncGallerySrcsFromMedia direct
+{
+  const bad = [
+    { type: "gallery", images: [{ src: "x.jpg" }, { src: "y.jpg" }] },
+  ];
+  const synced = syncGallerySrcsFromMedia(bad, ["media/1.jpg", "media/2.jpg"]) as typeof bad;
+  assert(synced[0]!.images[0]!.src.includes("1.jpg"), "direct sync");
 }
 
 console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

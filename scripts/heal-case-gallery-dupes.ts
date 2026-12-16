@@ -95,9 +95,23 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
     }),
   ) as Record<Locale, ReturnType<typeof uniqueRatio>>;
 
+  function outOfSync(locale: Locale): boolean {
+    const data = doc[locale];
+    const blocks = isPlainObject(data) ? data.blocks : undefined;
+    const srcs = flattenGallerySrcs(blocks);
+    if (!media.length || !srcs.length) return false;
+    const n = Math.min(media.length, srcs.length);
+    for (let i = 0; i < n; i += 1) {
+      if (mediaMatchKey(media[i]!) !== mediaMatchKey(srcs[i]!)) return true;
+    }
+    return false;
+  }
+
   const corrupted = LOCALES.filter((locale) => {
     const stats = localeStats[locale];
-    return stats.total >= 3 && stats.ratio <= 0.35;
+    if (stats.total >= 3 && stats.ratio <= 0.35) return true;
+    // Media list healthy but blocks still point at old/wrong files.
+    return mediaStats.ratio >= 0.75 && outOfSync(locale);
   });
   if (!corrupted.length) return false;
 

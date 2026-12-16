@@ -207,6 +207,60 @@ export function replaceGallerySrcAt(
   return touched ? next : blocks;
 }
 
+function flattenGallerySrcs(blocks: unknown): string[] {
+  if (!Array.isArray(blocks)) return [];
+  const out: string[] = [];
+  for (const block of blocks) {
+    if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) continue;
+    for (const image of block.images) {
+      if (isPlainObject(image) && typeof image.src === "string") out.push(image.src);
+    }
+  }
+  return out;
+}
+
+/** True when flattened gallery `.src` keys already match `media` (overlapping prefix). */
+export function gallerySrcsMatchMedia(blocks: unknown, media: string[]): boolean {
+  const srcs = flattenGallerySrcs(blocks);
+  if (!srcs.length && !media.length) return true;
+  if (!srcs.length || !media.length) return false;
+  const n = Math.min(srcs.length, media.length);
+  for (let i = 0; i < n; i += 1) {
+    if (mediaMatchKey(srcs[i]!) !== mediaMatchKey(media[i]!)) return false;
+  }
+  return true;
+}
+
+/**
+ * Force gallery block `.src` values to follow `shared.media` by flattened index.
+ * Captions stay. This is the public-page source of truth for case visuals.
+ */
+export function syncGallerySrcsFromMedia(blocks: unknown, media: string[]): unknown {
+  if (!Array.isArray(blocks) || !media.length) return blocks;
+  let cursor = 0;
+  let touched = false;
+  const next = blocks.map((block) => {
+    if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) {
+      return block;
+    }
+    let blockChanged = false;
+    const images = block.images.map((image) => {
+      const slot = cursor;
+      cursor += 1;
+      if (!isPlainObject(image)) return image;
+      const nextSrc = asPath(media[slot]);
+      if (!nextSrc || typeof image.src !== "string") return image;
+      const cleaned = stripMediaVersion(nextSrc).trim();
+      if (!cleaned || mediaMatchKey(image.src) === mediaMatchKey(cleaned)) return image;
+      blockChanged = true;
+      touched = true;
+      return { ...image, src: cleaned };
+    });
+    return blockChanged ? { ...block, images } : block;
+  });
+  return touched ? next : blocks;
+}
+
 /**
  * When a cover or gallery file is replaced, copy that new URL into the
  * blocks and body text that the public page actually renders.
@@ -234,19 +288,22 @@ export function applyCaseMediaEdits<T extends object>(prev: T | undefined, next:
     mediaChanges.push({ index, from, to });
   }
 
-  if (!coverPairs.length && !mediaChanges.length) return next;
-
   let blocks = incoming.blocks;
   let body = incoming.body;
   // Cover/listCover must NOT rewrite gallery `.src` — only body [IMG]/[VID] tags.
-  // Otherwise swapping a cover that shares a path with a gallery slot rewrites that photo.
   for (const [from, to] of coverPairs) {
     body = replaceMediaSrc(body, from, to);
   }
-  for (const { index, from, to } of mediaChanges) {
-    blocks = replaceGallerySrcAt(blocks, index, from, to);
-    // Body [IMG]/[VID] tags: exact path only (not index-based).
+  for (const { from, to } of mediaChanges) {
     body = replaceMediaSrc(body, from, to);
+  }
+  // shared.media / item.media is canonical — always mirror into gallery blocks.
+  if (nextMedia.length) {
+    blocks = syncGallerySrcsFromMedia(blocks, nextMedia);
+  } else {
+    for (const { index, from, to } of mediaChanges) {
+      blocks = replaceGallerySrcAt(blocks, index, from, to);
+    }
   }
   if (blocks === incoming.blocks && body === incoming.body) return next;
   return { ...next, blocks, body } as T;
@@ -275,23 +332,27 @@ export function applyBodyDocMediaEdits(prev: unknown, next: unknown): unknown {
     if (!from || !to || mediaMatchKey(from) === mediaMatchKey(to)) continue;
     mediaChanges.push({ index, from, to });
   }
-  if (!coverPairs.length && !mediaChanges.length) return next;
 
   const out: Record<string, unknown> = { ...next };
+  let changed = false;
   for (const locale of locales) {
     const localeData = next[locale];
     if (!isPlainObject(localeData)) continue;
     let blocks = localeData.blocks;
     let body = localeData.body;
-    // Cover/listCover → body tags only; gallery slots follow shared.media by index.
+    // Cover/listCover → body tags only; gallery slots follow shared.media.
     for (const [from, to] of coverPairs) {
       body = replaceMediaSrc(body, from, to);
     }
-    for (const { index, from, to } of mediaChanges) {
-      blocks = replaceGallerySrcAt(blocks, index, from, to);
+    for (const { from, to } of mediaChanges) {
       body = replaceMediaSrc(body, from, to);
     }
+    if (nextMedia.length) {
+      blocks = syncGallerySrcsFromMedia(blocks, nextMedia);
+    }
+    if (blocks === localeData.blocks && body === localeData.body) continue;
     out[locale] = { ...localeData, blocks, body };
+    changed = true;
   }
-  return out;
+  return changed ? out : next;
 }
