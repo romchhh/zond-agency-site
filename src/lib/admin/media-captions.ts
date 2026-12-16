@@ -96,43 +96,54 @@ export function applyLocalizedCaptionsToBlocks(
   return next;
 }
 
-function pathVariants(from: string, key: string): string[] {
-  const clean = stripMediaVersion(from).trim();
-  const list = [
-    clean,
-    clean.replace(/^\//, ""),
-    `media/${key}`,
-    `/media/${key}`,
-    `/assets/cases/${key}`,
-    `assets/cases/${key}`,
-  ];
-  return [...new Set(list.filter((item) => item.length >= 6))].sort((a, b) => b.length - a.length);
-}
+const MEDIA_TAG_RE = /\[(IMG|VID):\s*([^\]]+)\]/gi;
 
-/** Point every stored copy of `from` (gallery blocks, body tags, cover) at `to`. */
+/**
+ * Point every stored copy of `from` (gallery srcs, body [IMG]/[VID] tags, cover fields)
+ * at `to`. Uses exact mediaMatchKey equality only — never substring replace, which used
+ * to turn one gallery swap into "the same photo everywhere".
+ */
 export function replaceMediaSrc(value: unknown, from: string, to: string): unknown {
   const toPath = stripMediaVersion(to).trim();
   const fromKey = mediaMatchKey(from);
   const toKey = mediaMatchKey(toPath);
   if (!fromKey || !toPath || fromKey === toKey) return value;
-  const needles = pathVariants(from, fromKey);
 
-  function rewriteString(input: string): string {
+  function rewritePlainPath(input: string): string {
     const stripped = stripMediaVersion(input.trim());
-    if (mediaMatchKey(stripped) === fromKey && !input.includes("[") && !input.includes("\n")) {
-      return toPath;
-    }
-    let next = input;
-    for (const needle of needles) {
-      if (next.includes(needle)) next = next.split(needle).join(toPath);
-    }
-    return next;
+    if (!stripped) return input;
+    return mediaMatchKey(stripped) === fromKey ? toPath : input;
+  }
+
+  function rewriteBody(input: string): string {
+    return input.replace(MEDIA_TAG_RE, (full, kind: string, rawPath: string) => {
+      const path = String(rawPath ?? "").trim();
+      if (!path || mediaMatchKey(path) !== fromKey) return full;
+      return `[${kind}: ${toPath}]`;
+    });
   }
 
   function walk(node: unknown): unknown {
-    if (typeof node === "string") return rewriteString(node);
+    if (typeof node === "string") {
+      if (node.includes("[IMG:") || node.includes("[VID:")) return rewriteBody(node);
+      // Structured path fields only — never rewrite arbitrary prose via substring.
+      if (node.includes("/") || node.startsWith("media/")) return rewritePlainPath(node);
+      return node;
+    }
     if (Array.isArray(node)) return node.map(walk);
     if (!isPlainObject(node)) return node;
+
+    // Gallery image objects: replace only `.src` by exact key.
+    if (typeof node.src === "string" && ("caption" in node || mediaMatchKey(node.src))) {
+      const nextSrc = rewritePlainPath(node.src);
+      if (nextSrc === node.src) {
+        const out: Record<string, unknown> = {};
+        for (const [key, child] of Object.entries(node)) out[key] = walk(child);
+        return out;
+      }
+      return { ...node, src: nextSrc };
+    }
+
     const out: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(node)) out[key] = walk(child);
     return out;
@@ -159,6 +170,44 @@ function asPathList(value: unknown): string[] {
 }
 
 /**
+ * Replace the N-th gallery image across blocks (flattened order), only when that
+ * slot's current key still matches `fromKey`. Never broadcasts one URL to every
+ * image that happens to share a path after a bad prior save.
+ */
+export function replaceGallerySrcAt(
+  blocks: unknown,
+  mediaIndex: number,
+  from: string,
+  to: string,
+): unknown {
+  if (!Array.isArray(blocks) || mediaIndex < 0) return blocks;
+  const toPath = stripMediaVersion(to).trim();
+  const fromKey = mediaMatchKey(from);
+  if (!toPath || !fromKey) return blocks;
+
+  let cursor = 0;
+  let touched = false;
+  const next = blocks.map((block) => {
+    if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) {
+      return block;
+    }
+    let blockChanged = false;
+    const images = block.images.map((image) => {
+      const slot = cursor;
+      cursor += 1;
+      if (!isPlainObject(image) || typeof image.src !== "string") return image;
+      if (slot !== mediaIndex) return image;
+      if (mediaMatchKey(image.src) !== fromKey) return image;
+      blockChanged = true;
+      touched = true;
+      return { ...image, src: toPath };
+    });
+    return blockChanged ? { ...block, images } : block;
+  });
+  return touched ? next : blocks;
+}
+
+/**
  * When a cover or gallery file is replaced, copy that new URL into the
  * blocks and body text that the public page actually renders.
  */
@@ -166,22 +215,37 @@ export function applyCaseMediaEdits<T extends object>(prev: T | undefined, next:
   if (!prev) return next;
   const previous = prev as MediaCarrier;
   const incoming = next as MediaCarrier;
-  const pairs: Array<[string | undefined, string | undefined]> = [
+  const coverPairs: Array<[string, string]> = [];
+  for (const [from, to] of [
     [asPath(previous.cover), asPath(incoming.cover)],
     [asPath(previous.listCover), asPath(incoming.listCover)],
-  ];
+  ] as const) {
+    if (from && to && mediaMatchKey(from) !== mediaMatchKey(to)) coverPairs.push([from, to]);
+  }
+
   const prevMedia = asPathList(previous.media);
   const nextMedia = asPathList(incoming.media);
+  const mediaChanges: Array<{ index: number; from: string; to: string }> = [];
   const count = Math.max(prevMedia.length, nextMedia.length);
   for (let index = 0; index < count; index += 1) {
-    pairs.push([prevMedia[index], nextMedia[index]]);
+    const from = prevMedia[index];
+    const to = nextMedia[index];
+    if (!from || !to || mediaMatchKey(from) === mediaMatchKey(to)) continue;
+    mediaChanges.push({ index, from, to });
   }
+
+  if (!coverPairs.length && !mediaChanges.length) return next;
 
   let blocks = incoming.blocks;
   let body = incoming.body;
-  for (const [from, to] of pairs) {
-    if (!from || !to || mediaMatchKey(from) === mediaMatchKey(to)) continue;
-    blocks = replaceMediaSrc(blocks, from, to);
+  // Cover/listCover must NOT rewrite gallery `.src` — only body [IMG]/[VID] tags.
+  // Otherwise swapping a cover that shares a path with a gallery slot rewrites that photo.
+  for (const [from, to] of coverPairs) {
+    body = replaceMediaSrc(body, from, to);
+  }
+  for (const { index, from, to } of mediaChanges) {
+    blocks = replaceGallerySrcAt(blocks, index, from, to);
+    // Body [IMG]/[VID] tags: exact path only (not index-based).
     body = replaceMediaSrc(body, from, to);
   }
   if (blocks === incoming.blocks && body === incoming.body) return next;
@@ -193,21 +257,25 @@ export function applyBodyDocMediaEdits(prev: unknown, next: unknown): unknown {
   if (!isPlainObject(prev) || !isPlainObject(next)) return next;
   const prevShared = isPlainObject(prev.shared) ? prev.shared : {};
   const nextShared = isPlainObject(next.shared) ? next.shared : {};
-  const pairs: Array<[string | undefined, string | undefined]> = [
+  const coverPairs: Array<[string, string]> = [];
+  for (const [from, to] of [
     [asPath(prevShared.cover), asPath(nextShared.cover)],
     [asPath(prevShared.listCover), asPath(nextShared.listCover)],
-  ];
+  ] as const) {
+    if (from && to && mediaMatchKey(from) !== mediaMatchKey(to)) coverPairs.push([from, to]);
+  }
+
   const prevMedia = asPathList(prevShared.media);
   const nextMedia = asPathList(nextShared.media);
+  const mediaChanges: Array<{ index: number; from: string; to: string }> = [];
   const count = Math.max(prevMedia.length, nextMedia.length);
   for (let index = 0; index < count; index += 1) {
-    pairs.push([prevMedia[index], nextMedia[index]]);
+    const from = prevMedia[index];
+    const to = nextMedia[index];
+    if (!from || !to || mediaMatchKey(from) === mediaMatchKey(to)) continue;
+    mediaChanges.push({ index, from, to });
   }
-  const changes = pairs.filter(
-    (pair): pair is [string, string] =>
-      Boolean(pair[0] && pair[1] && mediaMatchKey(pair[0]) !== mediaMatchKey(pair[1]!)),
-  );
-  if (!changes.length) return next;
+  if (!coverPairs.length && !mediaChanges.length) return next;
 
   const out: Record<string, unknown> = { ...next };
   for (const locale of locales) {
@@ -215,8 +283,12 @@ export function applyBodyDocMediaEdits(prev: unknown, next: unknown): unknown {
     if (!isPlainObject(localeData)) continue;
     let blocks = localeData.blocks;
     let body = localeData.body;
-    for (const [from, to] of changes) {
-      blocks = replaceMediaSrc(blocks, from, to);
+    // Cover/listCover → body tags only; gallery slots follow shared.media by index.
+    for (const [from, to] of coverPairs) {
+      body = replaceMediaSrc(body, from, to);
+    }
+    for (const { index, from, to } of mediaChanges) {
+      blocks = replaceGallerySrcAt(blocks, index, from, to);
       body = replaceMediaSrc(body, from, to);
     }
     out[locale] = { ...localeData, blocks, body };

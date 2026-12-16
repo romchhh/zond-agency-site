@@ -379,7 +379,7 @@ function MediaListEditor({
           ) : (
             <div className="admin-media-list-grid admin-media-list-grid--captions">
               {value.map((item, index) => (
-                <div key={`${item}-${index}`} className="admin-media-list-item">
+                <div key={`media-slot-${index}`} className="admin-media-list-item">
                   <div className="admin-media-list-thumb">
                     <MediaPreview value={item} />
                   </div>

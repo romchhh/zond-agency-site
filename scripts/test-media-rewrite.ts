@@ -1,0 +1,173 @@
+import {
+  replaceMediaSrc,
+  replaceGallerySrcAt,
+  applyBodyDocMediaEdits,
+  applyCaseMediaEdits,
+  mediaMatchKey,
+} from "../src/lib/admin/media-captions";
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+function flatSrcs(blocks: Array<{ images: Array<{ src: string }> }>): string[] {
+  return blocks.flatMap((b) => b.images.map((i) => i.src));
+}
+
+const media = Array.from(
+  { length: 17 },
+  (_, i) => `media/home-hub/${String(i + 1).padStart(2, "0")}.jpg`,
+);
+
+function galleryBlocks(paths: string[]) {
+  return [
+    {
+      type: "gallery",
+      images: paths
+        .slice(0, 5)
+        .map((src) => ({ src: `/assets/cases/${src.replace(/^media\//, "")}` })),
+    },
+    {
+      type: "gallery",
+      images: paths
+        .slice(5)
+        .map((src) => ({ src: `/assets/cases/${src.replace(/^media\//, "")}` })),
+    },
+  ];
+}
+
+const blocks = galleryBlocks(media);
+const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
+
+// 1) Exact path — one sibling only.
+{
+  const one = replaceMediaSrc(blocks, "media/home-hub/01.jpg", "/uploads/cms/NEW.jpg") as typeof blocks;
+  const flat = flatSrcs(one);
+  assert(flat.filter((s) => s.includes("NEW")).length === 1, "only one NEW");
+  assert(flat[1]?.includes("02.jpg"), "02 intact");
+}
+
+// 2) Index-scoped even with duplicate paths (post-corruption recovery edit).
+{
+  const corrupted = galleryBlocks(Array.from({ length: 17 }, () => "media/home-hub/17.jpg"));
+  const fixed = replaceGallerySrcAt(
+    corrupted,
+    4,
+    "media/home-hub/17.jpg",
+    "/uploads/cms/ONLY5.jpg",
+  ) as typeof corrupted;
+  const flat = flatSrcs(fixed);
+  assert(flat.filter((s) => s.includes("ONLY5")).length === 1, "index one slot");
+  assert(flat[4]?.includes("ONLY5"), "slot 4");
+  assert(flat[0]?.includes("17.jpg"), "slot 0 intact");
+}
+
+// 3) applyBodyDocMediaEdits single media slot across locales.
+{
+  const prev = {
+    shared: { media, cover: "/assets/cases/home-hub/01.jpg" },
+    uk: { blocks, body },
+    en: { blocks, body },
+    ru: { blocks, body },
+  };
+  const nextMedia = [...media];
+  nextMedia[4] = "/uploads/cms/ONLY5.jpg";
+  const out = applyBodyDocMediaEdits(prev, {
+    shared: { media: nextMedia, cover: prev.shared.cover },
+    uk: { blocks, body },
+    en: { blocks, body },
+    ru: { blocks, body },
+  }) as typeof prev;
+  for (const loc of ["uk", "en", "ru"] as const) {
+    const list = flatSrcs(out[loc].blocks as typeof blocks);
+    assert(list.filter((s) => s.includes("ONLY5")).length === 1, `${loc} one`);
+    assert(list[4]?.includes("ONLY5"), `${loc} slot`);
+  }
+}
+
+// 4) Cover change must not rewrite gallery slots that share the same path.
+{
+  const prev = {
+    media: ["media/home-hub/01.jpg", "media/home-hub/02.jpg"],
+    cover: "/assets/cases/home-hub/01.jpg",
+    blocks: [
+      {
+        type: "gallery",
+        images: [
+          { src: "/assets/cases/home-hub/01.jpg" },
+          { src: "/assets/cases/home-hub/02.jpg" },
+        ],
+      },
+    ],
+    body: "[IMG: /assets/cases/home-hub/01.jpg]",
+  };
+  const next = applyCaseMediaEdits(prev, {
+    ...prev,
+    cover: "/uploads/cms/COVER.jpg",
+  });
+  const list = (next.blocks as typeof prev.blocks)[0]!.images.map((i) => i.src);
+  assert(list[0]?.includes("01.jpg"), "cover change leaves gallery 01");
+  assert(list[1]?.includes("02.jpg"), "gallery 02 intact");
+  assert(String(next.body).includes("/uploads/cms/COVER.jpg"), "body cover tag updated");
+}
+
+// 5) Old 1.jpg must not clobber 10/11 via substring.
+{
+  const hazard = replaceMediaSrc(
+    galleryBlocks(["media/home-hub/1.jpg", "media/home-hub/10.jpg", "media/home-hub/11.jpg"]),
+    "media/home-hub/1.jpg",
+    "/uploads/cms/ONE.jpg",
+  ) as typeof blocks;
+  const flat = flatSrcs(hazard);
+  assert(flat[0]?.includes("ONE"), "1 replaced");
+  assert(flat[1]?.includes("10.jpg"), "10 safe");
+  assert(flat[2]?.includes("11.jpg"), "11 safe");
+}
+
+// 6) Double-save idempotency: editor already rewrote blocks, API rewrite must no-op extras.
+{
+  const prev = {
+    shared: { media: [...media] },
+    uk: { blocks: galleryBlocks(media) },
+  };
+  const nextMedia = [...media];
+  nextMedia[2] = "/uploads/cms/SLOT3.jpg";
+  const already = galleryBlocks(nextMedia);
+  const out = applyBodyDocMediaEdits(prev, {
+    shared: { media: nextMedia },
+    uk: { blocks: already },
+  }) as typeof prev;
+  const list = flatSrcs(out.uk.blocks as typeof blocks);
+  assert(list.filter((s) => s.includes("SLOT3")).length === 1, "idempotent one");
+  assert(list[2]?.includes("SLOT3"), "idempotent slot");
+  assert(list[0]?.includes("01.jpg"), "idempotent first");
+}
+
+// 7) Reorder media list should rewrite gallery slots by index correctly.
+{
+  const prevMedia = ["a.jpg", "b.jpg", "c.jpg"];
+  const prevBlocks = [
+    {
+      type: "gallery",
+      images: [{ src: "a.jpg" }, { src: "b.jpg" }, { src: "c.jpg" }],
+    },
+  ];
+  const nextMedia = ["c.jpg", "b.jpg", "a.jpg"];
+  const out = applyCaseMediaEdits(
+    { media: prevMedia, blocks: prevBlocks },
+    { media: nextMedia, blocks: prevBlocks },
+  );
+  const list = (out.blocks as typeof prevBlocks)[0]!.images.map((i) => i.src);
+  assert(list.join(",") === "c.jpg,b.jpg,a.jpg", `reorder got ${list.join(",")}`);
+}
+
+// 8) Folder-like from must not rewrite.
+{
+  const prefixed = replaceMediaSrc(blocks, "media/home-hub", "/uploads/cms/BAD.jpg") as typeof blocks;
+  assert(
+    flatSrcs(prefixed).every((s) => s.includes("home-hub")),
+    "folder-like from ignored",
+  );
+}
+
+console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

@@ -59,6 +59,7 @@ function preferMedia(current: string | undefined, fromCode: string | undefined):
 }
 
 function preferMediaList(current: string[] | undefined, fromCode: string[] | undefined): string[] | undefined {
+  if (mediaListLooksCorrupted(current)) return fromCode ?? current;
   if (Array.isArray(current) && current.some(isCmsUpload)) return current;
   return fromCode ?? current;
 }
@@ -67,9 +68,31 @@ function blocksHaveUploads(blocks: CaseVisualBlock[] | undefined): boolean {
   return Array.isArray(blocks) && JSON.stringify(blocks).includes("/uploads/cms/");
 }
 
+/** True when gallery collapsed to ~one repeated src (admin rewrite bug). */
+function galleryLooksCorrupted(blocks: CaseVisualBlock[] | undefined): boolean {
+  if (!Array.isArray(blocks)) return false;
+  const srcs: string[] = [];
+  for (const block of blocks) {
+    if (block.type !== "gallery") continue;
+    for (const image of block.images) {
+      if (image?.src) srcs.push(mediaMatchKey(image.src));
+    }
+  }
+  if (srcs.length < 3) return false;
+  const unique = new Set(srcs).size;
+  return unique / srcs.length <= 0.35;
+}
+
+function mediaListLooksCorrupted(media: string[] | undefined): boolean {
+  if (!Array.isArray(media) || media.length < 3) return false;
+  const unique = new Set(media.map((item) => mediaMatchKey(item))).size;
+  return unique / media.length <= 0.35;
+}
+
 function restoreCatalogItem(current: CaseItem | undefined, fromCode: CaseItem): CaseItem {
   if (!current) return { ...fromCode };
-  const keepUploadBlocks = blocksHaveUploads(current.blocks);
+  const corruptedGallery = galleryLooksCorrupted(current.blocks);
+  const keepUploadBlocks = blocksHaveUploads(current.blocks) && !corruptedGallery;
   return {
     ...fromCode,
     // Keep edited copy; keep /uploads/cms media from CMS when present.
@@ -176,7 +199,8 @@ export async function restoreCasesFromCode(): Promise<CaseRestoreResult> {
           : {};
       const currentBlocks = currentLocale.blocks as CaseVisualBlock[] | undefined;
       const codeBlocks = codeLocale.blocks as CaseVisualBlock[] | undefined;
-      const keepUploadBlocks = blocksHaveUploads(currentBlocks);
+      const corruptedGallery = galleryLooksCorrupted(currentBlocks);
+      const keepUploadBlocks = blocksHaveUploads(currentBlocks) && !corruptedGallery;
       next[locale] = {
         ...currentLocale,
         // Text stays if already edited.

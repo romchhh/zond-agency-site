@@ -98,35 +98,55 @@ function appendImagesToBlocks(
   return next;
 }
 
-function removeImageFromBlocks(
+function galleryLayoutFor(images: CaseVisualImage[], prev?: CaseVisualBlock): CaseVisualBlock["layout"] {
+  if (images.length >= 3) return prev && prev.type === "gallery" && prev.layout === "triple" ? "triple" : "pair";
+  if (images.length === 2) return "pair";
+  return "wide";
+}
+
+/** Remove the N-th gallery image (flattened across blocks). */
+function removeImageAt(
   blocks: CaseVisualBlock[] | undefined,
-  src: string,
+  mediaIndex: number,
 ): CaseVisualBlock[] | undefined {
-  if (!blocks) return blocks;
-  const key = mediaMatchKey(src);
+  if (!blocks || mediaIndex < 0) return blocks;
+  let cursor = 0;
   const next: CaseVisualBlock[] = [];
   for (const block of blocks) {
     if (block.type !== "gallery") {
       next.push(block);
       continue;
     }
-    const images = block.images.filter((image) => mediaMatchKey(image.src) !== key);
-    if (images.length === block.images.length) {
-      next.push(block);
-      continue;
+    const images: CaseVisualImage[] = [];
+    for (const image of block.images) {
+      if (cursor === mediaIndex) {
+        cursor += 1;
+        continue;
+      }
+      cursor += 1;
+      images.push(image);
     }
     if (!images.length) continue;
-    const layout =
-      images.length >= 3
-        ? block.layout === "triple"
-          ? "triple"
-          : "pair"
-        : images.length === 2
-          ? "pair"
-          : "wide";
-    next.push({ ...block, images, layout });
+    next.push({ ...block, images, layout: galleryLayoutFor(images, block) });
   }
   return next;
+}
+
+/** Flattened gallery index of image `imageIndex` inside block `blockIndex`. */
+function flatGalleryIndex(
+  blocks: CaseVisualBlock[] | undefined,
+  blockIndex: number,
+  imageIndex: number,
+): number {
+  if (!blocks) return -1;
+  let cursor = 0;
+  for (let b = 0; b < blocks.length; b += 1) {
+    const block = blocks[b];
+    if (!block || block.type !== "gallery") continue;
+    if (b === blockIndex) return cursor + imageIndex;
+    cursor += block.images.length;
+  }
+  return -1;
 }
 
 export function CasePageEditor({ value, onChange }: Props) {
@@ -187,7 +207,7 @@ export function CasePageEditor({ value, onChange }: Props) {
     const nextMedia = [...media];
     nextMedia[index] = url;
     let nextCaptions = { ...storedCaptions };
-    if (prev && prev !== url) {
+    if (prev && mediaMatchKey(prev) !== mediaMatchKey(url)) {
       const entry: LocalizedCaption = {
         ...captionMap[mediaMatchKey(prev)],
         ...normalizeCaptionEntry(
@@ -207,7 +227,8 @@ export function CasePageEditor({ value, onChange }: Props) {
         if (!data?.blocks) continue;
         nextDoc[loc] = {
           ...data,
-          blocks: rewriteBlockSrc(data.blocks, prev, url),
+          // Slot-scoped: never rewrite every image that shares the old path.
+          blocks: rewriteBlockSrcAt(data.blocks, index, prev, url),
         };
       }
       onChange(nextDoc);
@@ -271,7 +292,8 @@ export function CasePageEditor({ value, onChange }: Props) {
       if (!data) continue;
       nextDoc[loc] = {
         ...data,
-        blocks: removeImageFromBlocks(data.blocks, src),
+        // Drop the same flattened gallery slot, not every path match.
+        blocks: removeImageAt(data.blocks, index),
       };
     }
     onChange(nextDoc);
@@ -423,7 +445,7 @@ export function CasePageEditor({ value, onChange }: Props) {
         ) : (
           <div className="admin-media-grid">
             {media.map((src, index) => (
-              <div key={`${src}-${index}`} className="admin-media-tile">
+              <div key={`media-slot-${index}`} className="admin-media-tile">
                 <AdminMediaField
                   label={`${/\.(mp4|webm)($|\?|#)/i.test(src) ? "Відео" : "Фото"} ${index + 1}`}
                   value={src}
@@ -459,12 +481,53 @@ export function CasePageEditor({ value, onChange }: Props) {
       >
         {(localeData.blocks ?? []).map((block, index) => (
           <CaseBlockCard
-            key={index}
+            key={`block-${index}`}
             block={block}
             index={index}
             onChange={(nextBlock) => {
+              const prevBlock = (localeData.blocks ?? [])[index];
               const blocks = [...(localeData.blocks ?? [])];
               blocks[index] = nextBlock;
+
+              // Keep shared.media + other locales in sync for the changed slot only.
+              if (
+                prevBlock?.type === "gallery" &&
+                nextBlock.type === "gallery" &&
+                prevBlock.images.length === nextBlock.images.length
+              ) {
+                const swaps: Array<{ flatIndex: number; from: string; to: string }> = [];
+                for (let i = 0; i < nextBlock.images.length; i += 1) {
+                  const from = prevBlock.images[i]?.src;
+                  const to = nextBlock.images[i]?.src;
+                  if (!from || !to || mediaMatchKey(from) === mediaMatchKey(to)) continue;
+                  const flatIndex = flatGalleryIndex(localeData.blocks, index, i);
+                  if (flatIndex < 0) continue;
+                  swaps.push({ flatIndex, from, to });
+                }
+                if (swaps.length) {
+                  const nextMedia = [...media];
+                  for (const { flatIndex, to } of swaps) {
+                    if (flatIndex < nextMedia.length) nextMedia[flatIndex] = to;
+                  }
+                  const nextDoc: CaseBodyDoc = {
+                    ...doc,
+                    shared: { ...shared, media: nextMedia },
+                    [locale]: { ...localeData, blocks },
+                  };
+                  for (const loc of locales) {
+                    if (loc === locale) continue;
+                    const other = doc[loc];
+                    if (!other?.blocks) continue;
+                    let otherBlocks = other.blocks;
+                    for (const { flatIndex, from, to } of swaps) {
+                      otherBlocks = rewriteBlockSrcAt(otherBlocks, flatIndex, from, to);
+                    }
+                    nextDoc[loc] = { ...other, blocks: otherBlocks };
+                  }
+                  onChange(nextDoc);
+                  return;
+                }
+              }
               patchLocale({ blocks });
             }}
             onRemove={() => {
@@ -508,20 +571,27 @@ export function CasePageEditor({ value, onChange }: Props) {
   );
 }
 
-function rewriteBlockSrc(
+/** Update only the N-th gallery image (flattened across blocks). */
+function rewriteBlockSrcAt(
   blocks: CaseVisualBlock[] | undefined,
+  mediaIndex: number,
   from: string,
   to: string,
 ): CaseVisualBlock[] | undefined {
-  if (!blocks) return blocks;
+  if (!blocks || mediaIndex < 0) return blocks;
   const fromKey = mediaMatchKey(from);
+  let cursor = 0;
   return blocks.map((block) => {
     if (block.type !== "gallery") return block;
     return {
       ...block,
-      images: block.images.map((image) =>
-        mediaMatchKey(image.src) === fromKey ? { ...image, src: to } : image,
-      ),
+      images: block.images.map((image) => {
+        const slot = cursor;
+        cursor += 1;
+        if (slot !== mediaIndex) return image;
+        if (mediaMatchKey(image.src) !== fromKey) return image;
+        return { ...image, src: to };
+      }),
     };
   });
 }
@@ -588,12 +658,12 @@ function CaseBlockCard({
           {block.images.map((image, imageIndex) => {
             const kind = /\.(mp4|webm)($|\?|#)/i.test(image.src) ? "Відео" : "Фото";
             return (
-              <div key={`${image.src}-${imageIndex}`}>
+              <div key={`gallery-image-${imageIndex}`}>
                 <AdminMediaField
                   label={`${kind} ${imageIndex + 1}`}
                   value={image.src}
                   onChange={(src) => {
-                    const images = [...block.images];
+                    const images = block.images.map((item) => ({ ...item }));
                     if (!src.trim()) {
                       onChange({
                         ...block,
@@ -601,7 +671,7 @@ function CaseBlockCard({
                       });
                       return;
                     }
-                    images[imageIndex] = { ...image, src };
+                    images[imageIndex] = { ...images[imageIndex]!, src };
                     onChange({ ...block, images });
                   }}
                 />
@@ -609,8 +679,8 @@ function CaseBlockCard({
                   label="Підпис"
                   value={image.caption ?? ""}
                   onChange={(caption) => {
-                    const images = [...block.images];
-                    images[imageIndex] = { ...image, caption };
+                    const images = block.images.map((item) => ({ ...item }));
+                    images[imageIndex] = { ...images[imageIndex]!, caption };
                     onChange({ ...block, images });
                   }}
                 />
