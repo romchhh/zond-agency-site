@@ -3513,6 +3513,12 @@ a.service-card {
   color: #535b64;
 }
 
+.sp-editorial-grid a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .sp-section--deliverables .sp-h2 {
   margin-bottom: 0;
 }
