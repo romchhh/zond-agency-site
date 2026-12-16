@@ -10,7 +10,11 @@ import {
 import { AdminMediaPicker } from "@/components/admin/AdminMediaPicker";
 import { useSetMediaVersion } from "@/components/MediaVersionProvider";
 import { localeMeta, locales, type Locale } from "@/i18n/config";
-import type { CaseVisualBlock, CaseVisualImage } from "@/i18n/cases/types";
+import type {
+  CaseVisualBlock,
+  CaseVisualGalleryLayout,
+  CaseVisualImage,
+} from "@/i18n/cases/types";
 import {
   applyCaptionToBlocks,
   captionsFromBlocks,
@@ -98,8 +102,13 @@ function appendImagesToBlocks(
   return next;
 }
 
-function galleryLayoutFor(images: CaseVisualImage[], prev?: CaseVisualBlock): CaseVisualBlock["layout"] {
-  if (images.length >= 3) return prev && prev.type === "gallery" && prev.layout === "triple" ? "triple" : "pair";
+function galleryLayoutFor(
+  images: CaseVisualImage[],
+  prev?: CaseVisualBlock,
+): CaseVisualGalleryLayout {
+  if (images.length >= 3) {
+    return prev?.type === "gallery" && prev.layout === "triple" ? "triple" : "pair";
+  }
   if (images.length === 2) return "pair";
   return "wide";
 }
@@ -518,9 +527,9 @@ export function CasePageEditor({ value, onChange }: Props) {
                     if (loc === locale) continue;
                     const other = doc[loc];
                     if (!other?.blocks) continue;
-                    let otherBlocks = other.blocks;
+                    let otherBlocks: CaseVisualBlock[] = other.blocks;
                     for (const { flatIndex, from, to } of swaps) {
-                      otherBlocks = rewriteBlockSrcAt(otherBlocks, flatIndex, from, to);
+                      otherBlocks = rewriteBlockSrcAt(otherBlocks, flatIndex, from, to) ?? otherBlocks;
                     }
                     nextDoc[loc] = { ...other, blocks: otherBlocks };
                   }
@@ -581,7 +590,7 @@ function rewriteBlockSrcAt(
   if (!blocks || mediaIndex < 0) return blocks;
   const fromKey = mediaMatchKey(from);
   let cursor = 0;
-  return blocks.map((block) => {
+  const next: CaseVisualBlock[] = blocks.map((block) => {
     if (block.type !== "gallery") return block;
     return {
       ...block,
@@ -594,6 +603,7 @@ function rewriteBlockSrcAt(
       }),
     };
   });
+  return next;
 }
 
 function CaseBlockCard({
