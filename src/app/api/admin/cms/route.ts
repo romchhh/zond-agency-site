@@ -12,7 +12,11 @@ import {
 } from "@/cms/store";
 import { syncBlogBodyIntoCatalogs } from "@/cms/sync-blog-catalogs";
 import { syncCaseBodyIntoCatalogs } from "@/cms/sync-case-catalogs";
-import { applyBodyDocMediaEdits, applyCaseMediaEdits } from "@/lib/admin/media-captions";
+import {
+  applyBodyDocMediaEdits,
+  applyCaseMediaEdits,
+  sanitizeCaseBodyBanners,
+} from "@/lib/admin/media-captions";
 import { fanOutBlogBodyMedia, fanOutLocaleMapMedia } from "@/lib/admin/sync-shared-media";
 import { adminJson, requireAdminSession } from "@/lib/admin/http";
 import type { Locale } from "@/i18n/config";
@@ -107,7 +111,7 @@ export async function PUT(request: Request) {
   }
   if (id.startsWith("cases/body/")) {
     const prev = await readCmsDoc(id);
-    data = applyBodyDocMediaEdits(prev, data);
+    data = sanitizeCaseBodyBanners(applyBodyDocMediaEdits(prev, data));
   }
 
   if (id.match(/^services\/[^/]+\/page$/) || id.startsWith("text-services/")) {
@@ -131,15 +135,17 @@ export async function PUT(request: Request) {
       if (!recovered) {
         return adminJson({ ok: false, error: "empty_case_body" }, { status: 400 });
       }
-      data = applyBodyDocMediaEdits(recovered, {
-        ...recovered,
-        shared: {
-          ...recovered.shared,
-          ...((asRecord.shared && typeof asRecord.shared === "object"
-            ? asRecord.shared
-            : {}) as object),
-        },
-      });
+      data = sanitizeCaseBodyBanners(
+        applyBodyDocMediaEdits(recovered, {
+          ...recovered,
+          shared: {
+            ...recovered.shared,
+            ...((asRecord.shared && typeof asRecord.shared === "object"
+              ? asRecord.shared
+              : {}) as object),
+          },
+        }),
+      );
     }
   }
 

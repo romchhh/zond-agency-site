@@ -8,6 +8,7 @@ import {
   gallerySrcsMatchMedia,
   stripBannerFromMediaList,
   stripBannerFromGalleryBlocks,
+  sanitizeCaseBodyBanners,
 } from "../src/lib/admin/media-captions";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -175,7 +176,7 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
   );
 }
 
-// 9) shared.media healthy + corrupted blocks → save syncs without mediaChanges.
+// 9) Full media→gallery sync is gone: unchanged media must not rewrite blocks.
 {
   const goodMedia = ["media/a.jpg", "media/b.jpg", "media/c.jpg"];
   const badBlocks = [
@@ -192,20 +193,13 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
     shared: { media: goodMedia },
     uk: { blocks: badBlocks },
   };
-  const next = {
-    shared: { media: goodMedia },
-    uk: { blocks: badBlocks },
-  };
-  const out = applyBodyDocMediaEdits(prev, next) as typeof prev;
+  const out = applyBodyDocMediaEdits(prev, prev) as typeof prev;
   const list = flatSrcs(out.uk.blocks as typeof badBlocks);
-  assert(list[0]?.includes("a.jpg"), "sync slot0");
-  assert(list[1]?.includes("b.jpg"), "sync slot1");
-  assert(list[2]?.includes("c.jpg"), "sync slot2");
+  assert(list.every((s) => s.includes("SAME")), "no full sync rewrite");
   assert(
     (out.uk.blocks as typeof badBlocks)[0]!.images[0]!.caption === "keep",
     "caption kept",
   );
-  assert(gallerySrcsMatchMedia(out.uk.blocks, goodMedia), "match after sync");
 }
 
 // 10) syncGallerySrcsFromMedia direct
@@ -276,12 +270,49 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
       ],
     },
   };
-  const out = applyBodyDocMediaEdits(prev, prev) as typeof prev;
+  const out = sanitizeCaseBodyBanners(applyBodyDocMediaEdits(prev, prev)) as typeof prev;
   const sharedMedia = (out.shared as { media: string[] }).media;
   assert(!sharedMedia.some((s) => s.includes("cover.mp4")), "saved media clean");
   const list = flatSrcs(out.uk.blocks as typeof blocks);
   assert(!list.some((s) => s.includes("cover.mp4")), "saved gallery clean");
   assert(list[0]?.includes("02.jpg"), "gallery starts at 02");
+}
+
+// 13) Saving must NOT inject listCover as gallery[0] via media sync.
+{
+  const prev = {
+    shared: {
+      media: ["media/x/01.jpg", "media/x/02.jpg"],
+      cover: "/assets/cases/x/banner.jpg",
+      listCover: "/assets/cases/x/cover.mp4",
+    },
+    uk: {
+      blocks: [
+        {
+          type: "gallery",
+          images: [
+            { src: "/assets/cases/x/01.jpg" },
+            { src: "/assets/cases/x/02.jpg" },
+          ],
+        },
+      ],
+    },
+  };
+  // Dirty client payload: listCover wrongly prepended to media (the production bug).
+  const dirty = {
+    ...prev,
+    shared: {
+      ...prev.shared,
+      media: ["/assets/cases/x/cover.mp4", "media/x/01.jpg", "media/x/02.jpg"],
+    },
+  };
+  const out = sanitizeCaseBodyBanners(applyBodyDocMediaEdits(prev, dirty)) as typeof prev;
+  const sharedMedia = (out.shared as { media: string[] }).media;
+  assert(sharedMedia[0]?.includes("01.jpg"), `media0 is gallery not card: ${sharedMedia[0]}`);
+  assert(!sharedMedia.some((s) => s.includes("cover.mp4")), "no card in media");
+  const list = flatSrcs(out.uk.blocks as typeof blocks);
+  assert(!list.some((s) => s.includes("cover.mp4")), "no card in gallery blocks");
+  assert(list[0]?.includes("01.jpg"), "gallery still starts at 01");
 }
 
 console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

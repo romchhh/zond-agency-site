@@ -239,10 +239,29 @@ export function CasePageEditor({ value, onChange }: Props) {
   }
 
   function patchShared(patch: Partial<NonNullable<CaseBodyDoc["shared"]>>) {
-    onChange({
+    const nextShared = { ...shared, ...patch };
+    const nextMedia = stripBannerFromMediaList(
+      Array.isArray(nextShared.media) ? nextShared.media : media,
+      nextShared.cover,
+      nextShared.listCover,
+    );
+    const nextDoc: CaseBodyDoc = {
       ...doc,
-      shared: { ...shared, ...patch },
-    });
+      shared: { ...nextShared, media: nextMedia },
+    };
+    for (const loc of locales) {
+      const data = doc[loc];
+      if (!data?.blocks) continue;
+      nextDoc[loc] = {
+        ...data,
+        blocks: stripBannerFromGalleryBlocks(
+          data.blocks,
+          nextShared.cover,
+          nextShared.listCover,
+        ) as CaseVisualBlock[],
+      };
+    }
+    onChange(nextDoc);
   }
 
   function patchLocale(patch: Record<string, unknown>) {
