@@ -315,4 +315,27 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
   assert(list[0]?.includes("01.jpg"), "gallery still starts at 01");
 }
 
+// 14) Cover broadcast into every slot must not sanitize into an empty gallery.
+{
+  const cover = "/uploads/cms/BANNER.jpg";
+  const prev = {
+    shared: {
+      media: Array.from({ length: 8 }, () => cover),
+      cover,
+      listCover: "/assets/cases/x/cover.mp4",
+    },
+    uk: {
+      blocks: [
+        {
+          type: "gallery",
+          images: Array.from({ length: 8 }, () => ({ src: cover })),
+        },
+      ],
+    },
+  };
+  const out = sanitizeCaseBodyBanners(prev) as typeof prev;
+  const list = flatSrcs(out.uk.blocks as typeof blocks);
+  assert(list.length >= 1, "gallery not wiped blank after banner-strip");
+}
+
 console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

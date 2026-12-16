@@ -54,23 +54,42 @@ function uniqueRatio(srcs: string[]): { unique: number; total: number; ratio: nu
   return { unique, total, ratio: total ? unique / total : 1, top };
 }
 
+function toPublicSrc(src: string): string {
+  const cleaned = src.trim();
+  if (!cleaned) return cleaned;
+  if (cleaned.startsWith("/assets/") || cleaned.startsWith("/uploads/")) return cleaned;
+  if (cleaned.startsWith("media/")) return `/assets/cases/${cleaned.slice("media/".length)}`;
+  return cleaned;
+}
+
 function applyMediaListToBlocks(blocks: unknown, media: string[]): unknown {
   if (!Array.isArray(blocks) || !media.length) return blocks;
+  const publicMedia = media.map(toPublicSrc);
   let cursor = 0;
-  return blocks.map((block) => {
+  let gallerySlots = 0;
+  const mapped = blocks.map((block) => {
     if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) {
       return block;
     }
+    gallerySlots += block.images.length;
     const images = block.images.map((image) => {
       const slot = cursor;
       cursor += 1;
       if (!isPlainObject(image)) return image;
-      const nextSrc = media[slot];
+      const nextSrc = publicMedia[slot];
       if (!nextSrc) return image;
       return { ...image, src: nextSrc };
     });
     return { ...block, images };
   });
+
+  // Banner-strip may have dropped every gallery block — rebuild from media.
+  if (gallerySlots === 0 && publicMedia.length) {
+    const images = publicMedia.map((src) => ({ src }));
+    const gallery = { type: "gallery", layout: "wide", images };
+    return [...mapped, gallery];
+  }
+  return mapped;
 }
 
 function copyGallerySrcs(fromBlocks: unknown, toBlocks: unknown): unknown {
@@ -107,8 +126,17 @@ async function healDoc(filePath: string, write: boolean): Promise<boolean> {
     return false;
   }
 
+  const hasHealthyLocale = LOCALES.some((locale) => {
+    const stats = localeStats[locale];
+    return stats.total >= 3 && stats.ratio >= 0.75;
+  });
+
   const corrupted = LOCALES.filter((locale) => {
     const stats = localeStats[locale];
+    // Banner-strip after cover broadcast left the gallery blank.
+    if (stats.total === 0 && (mediaStats.total >= 3 || hasHealthyLocale || mediaStats.total === 0)) {
+      return true;
+    }
     if (stats.total >= 3 && stats.ratio <= 0.35) return true;
     // Media list healthy but blocks still point at old/wrong files.
     return mediaStats.ratio >= 0.75 && outOfSync(locale);

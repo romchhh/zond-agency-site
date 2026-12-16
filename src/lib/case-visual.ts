@@ -318,6 +318,26 @@ function dedupeCaseVisualBlocks(
   return deduped;
 }
 
+/** Rebuild gallery chunks from shared.media when CMS blocks were wiped empty. */
+function galleriesFromMediaList(
+  media: string[] | undefined,
+  exclude: Set<string>,
+): CaseVisualBlock[] {
+  if (!Array.isArray(media) || !media.length) return [];
+  const pool = media.filter(
+    (src) => src?.trim() && !exclude.has(mediaMatchKey(src)) && !isCoverSrc(src),
+  );
+  return pool.length ? chunkGalleries(pool) : [];
+}
+
+function normalizeMediaSrc(src: string): string {
+  const cleaned = src.trim();
+  if (!cleaned) return cleaned;
+  if (cleaned.startsWith("/assets/") || cleaned.startsWith("/uploads/")) return cleaned;
+  if (cleaned.startsWith("media/")) return `/assets/cases/${cleaned.slice("media/".length)}`;
+  return cleaned;
+}
+
 function matchSectionKey(title: string): string | null {
   const normalized = title.trim();
   for (const [key, patterns] of Object.entries(SECTION_PATTERNS)) {
@@ -857,8 +877,25 @@ export function buildCaseVisualBlocks(
     caseItem.listCover,
     ...(content?.images.filter(isCoverSrc) ?? []),
   ];
+  const exclude = new Set(
+    excludeSrc
+      .filter((src): src is string => Boolean(src?.trim()))
+      .map((src) => mediaMatchKey(src))
+      .filter(Boolean),
+  );
 
-  const deduped = dedupeCaseVisualBlocks(blocks, excludeSrc);
+  let deduped = dedupeCaseVisualBlocks(blocks, excludeSrc);
+  if (!deduped.some((block) => block.type === "gallery")) {
+    // Blocks were emptied (often: cover broadcast into every slot, then stripped).
+    // Fall back to shared.media so the photo section is not blank.
+    const media = (caseItem.media ?? []).map(normalizeMediaSrc);
+    const fallback = galleriesFromMediaList(media, exclude);
+    if (fallback.length) {
+      const nonQuote = deduped.filter((block) => block.type !== "quote");
+      const quotes = deduped.filter((block) => block.type === "quote");
+      deduped = [...nonQuote, ...fallback, ...quotes];
+    }
+  }
   return applyCaseTestimonial(deduped, caseItem.slug, locale);
 }
 

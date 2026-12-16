@@ -123,6 +123,16 @@ function mediaListLooksCorrupted(media: string[] | undefined): boolean {
   return unique / media.length <= 0.35;
 }
 
+function countGalleryImages(blocks: CaseVisualBlock[] | undefined): number {
+  if (!Array.isArray(blocks)) return 0;
+  let total = 0;
+  for (const block of blocks) {
+    if (block.type !== "gallery") continue;
+    total += block.images?.length ?? 0;
+  }
+  return total;
+}
+
 function galleryIsHealthy(blocks: CaseVisualBlock[] | undefined): boolean {
   if (!Array.isArray(blocks)) return false;
   const srcs: string[] = [];
@@ -151,10 +161,18 @@ function resolveBlocks(options: {
   const { current, fromCode, siblingHealthy } = options;
   const hasUploads = blocksHaveUploads(current);
   const corrupted = galleryLooksCorrupted(current);
+  const emptyGallery =
+    countGalleryImages(current) === 0 && countGalleryImages(fromCode) >= 3;
 
-  if (hasUploads) {
+  if (hasUploads && !emptyGallery) {
     // Never replace admin uploads with /assets from code.
     return current;
+  }
+  if (emptyGallery) {
+    if (siblingHealthy && galleryIsHealthy(siblingHealthy)) {
+      return copyGallerySrcs(siblingHealthy, fromCode) ?? siblingHealthy;
+    }
+    return restoreBlocks(fromCode, current);
   }
   if (!corrupted && Array.isArray(current) && current.length) {
     return current;

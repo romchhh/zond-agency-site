@@ -346,9 +346,23 @@ export function stripBannerFromGalleryBlocks(
   return touched ? next : blocks;
 }
 
+function countGalleryImages(blocks: unknown): number {
+  if (!Array.isArray(blocks)) return 0;
+  let total = 0;
+  for (const block of blocks) {
+    if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) continue;
+    total += block.images.length;
+  }
+  return total;
+}
+
 /**
  * Final sanitizer for cases/body docs: cover + listCover never stay in media/galleries.
  * Call on every admin save — do not full-sync media→blocks (that re-injected listCover).
+ *
+ * Safety: if cover was broadcast into every gallery slot, stripping it would leave the
+ * page blank. In that case keep the pre-strip galleries (heal/backup tools fix them)
+ * or refill from remaining non-banner media.
  */
 export function sanitizeCaseBodyBanners(doc: unknown): unknown {
   if (!isPlainObject(doc)) return doc;
@@ -356,7 +370,11 @@ export function sanitizeCaseBodyBanners(doc: unknown): unknown {
   const cover = asPath(shared.cover);
   const listCover = asPath(shared.listCover);
   const media = asPathList(shared.media);
-  const cleanedMedia = stripBannerFromMediaList(media, cover, listCover);
+  let cleanedMedia = stripBannerFromMediaList(media, cover, listCover);
+  // All media slots were the banner (corruption) — do not persist an empty list.
+  if (!cleanedMedia.length && media.length) {
+    cleanedMedia = media;
+  }
 
   const out: Record<string, unknown> = { ...doc };
   let changed = false;
@@ -368,7 +386,20 @@ export function sanitizeCaseBodyBanners(doc: unknown): unknown {
   for (const locale of locales) {
     const localeData = doc[locale];
     if (!isPlainObject(localeData)) continue;
-    const blocks = stripBannerFromGalleryBlocks(localeData.blocks, cover, listCover);
+    const beforeCount = countGalleryImages(localeData.blocks);
+    let blocks = stripBannerFromGalleryBlocks(localeData.blocks, cover, listCover);
+    const afterCount = countGalleryImages(blocks);
+
+    if (beforeCount > 0 && afterCount === 0) {
+      // Stripping wiped the gallery (banner was duplicated into every slot).
+      if (cleanedMedia.length && cleanedMedia !== media) {
+        blocks = syncGallerySrcsFromMedia(localeData.blocks, cleanedMedia);
+      } else {
+        // Keep pre-strip blocks rather than publishing an empty case page.
+        continue;
+      }
+    }
+
     if (blocks === localeData.blocks) continue;
     out[locale] = { ...localeData, blocks };
     changed = true;
