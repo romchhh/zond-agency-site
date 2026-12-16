@@ -261,6 +261,63 @@ export function syncGallerySrcsFromMedia(blocks: unknown, media: string[]): unkn
   return touched ? next : blocks;
 }
 
+function bannerKeys(...paths: Array<string | undefined | null>): Set<string> {
+  const keys = new Set<string>();
+  for (const path of paths) {
+    if (!path?.trim()) continue;
+    const key = mediaMatchKey(path);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/** Drop cover / listCover from the shared media list so the banner is not also a gallery slot. */
+export function stripBannerFromMediaList(
+  media: string[],
+  cover?: string | null,
+  listCover?: string | null,
+): string[] {
+  const keys = bannerKeys(cover, listCover);
+  if (!keys.size || !media.length) return media;
+  const next = media.filter((src) => !keys.has(mediaMatchKey(src)));
+  return next.length === media.length ? media : next;
+}
+
+/**
+ * Remove cover / listCover images from gallery blocks (path-key match).
+ * Empty gallery blocks are dropped.
+ */
+export function stripBannerFromGalleryBlocks(
+  blocks: unknown,
+  cover?: string | null,
+  listCover?: string | null,
+): unknown {
+  if (!Array.isArray(blocks)) return blocks;
+  const keys = bannerKeys(cover, listCover);
+  if (!keys.size) return blocks;
+
+  let touched = false;
+  const next: unknown[] = [];
+  for (const block of blocks) {
+    if (!isPlainObject(block) || block.type !== "gallery" || !Array.isArray(block.images)) {
+      next.push(block);
+      continue;
+    }
+    const images = block.images.filter((image) => {
+      if (!isPlainObject(image) || typeof image.src !== "string") return true;
+      return !keys.has(mediaMatchKey(image.src));
+    });
+    if (images.length === block.images.length) {
+      next.push(block);
+      continue;
+    }
+    touched = true;
+    if (!images.length) continue;
+    next.push({ ...block, images });
+  }
+  return touched ? next : blocks;
+}
+
 /**
  * When a cover or gallery file is replaced, copy that new URL into the
  * blocks and body text that the public page actually renders.
@@ -288,6 +345,9 @@ export function applyCaseMediaEdits<T extends object>(prev: T | undefined, next:
     mediaChanges.push({ index, from, to });
   }
 
+  const cover = asPath(incoming.cover);
+  const listCover = asPath(incoming.listCover);
+  let media = stripBannerFromMediaList(nextMedia, cover, listCover);
   let blocks = incoming.blocks;
   let body = incoming.body;
   // Cover/listCover must NOT rewrite gallery `.src` — only body [IMG]/[VID] tags.
@@ -297,16 +357,23 @@ export function applyCaseMediaEdits<T extends object>(prev: T | undefined, next:
   for (const { from, to } of mediaChanges) {
     body = replaceMediaSrc(body, from, to);
   }
-  // shared.media / item.media is canonical — always mirror into gallery blocks.
-  if (nextMedia.length) {
-    blocks = syncGallerySrcsFromMedia(blocks, nextMedia);
+  // Drop banners first, then mirror remaining media → gallery (index-aligned).
+  blocks = stripBannerFromGalleryBlocks(blocks, cover, listCover);
+  if (media.length) {
+    blocks = syncGallerySrcsFromMedia(blocks, media);
   } else {
     for (const { index, from, to } of mediaChanges) {
       blocks = replaceGallerySrcAt(blocks, index, from, to);
     }
   }
-  if (blocks === incoming.blocks && body === incoming.body) return next;
-  return { ...next, blocks, body } as T;
+  if (
+    blocks === incoming.blocks &&
+    body === incoming.body &&
+    media === nextMedia
+  ) {
+    return next;
+  }
+  return { ...next, media, blocks, body } as T;
 }
 
 /** Same rewrite for cases/body/{slug}, where media lives on `shared`. */
@@ -333,22 +400,32 @@ export function applyBodyDocMediaEdits(prev: unknown, next: unknown): unknown {
     mediaChanges.push({ index, from, to });
   }
 
+  const cover = asPath(nextShared.cover);
+  const listCover = asPath(nextShared.listCover);
+  const cleanedMedia = stripBannerFromMediaList(nextMedia, cover, listCover);
   const out: Record<string, unknown> = { ...next };
   let changed = false;
+
+  if (cleanedMedia !== nextMedia) {
+    out.shared = { ...nextShared, media: cleanedMedia };
+    changed = true;
+  }
+
   for (const locale of locales) {
     const localeData = next[locale];
     if (!isPlainObject(localeData)) continue;
     let blocks = localeData.blocks;
     let body = localeData.body;
-    // Cover/listCover → body tags only; gallery slots follow shared.media.
+    // Cover/listCover → body tags only; gallery slots follow shared.media (without banners).
     for (const [from, to] of coverPairs) {
       body = replaceMediaSrc(body, from, to);
     }
     for (const { from, to } of mediaChanges) {
       body = replaceMediaSrc(body, from, to);
     }
-    if (nextMedia.length) {
-      blocks = syncGallerySrcsFromMedia(blocks, nextMedia);
+    blocks = stripBannerFromGalleryBlocks(blocks, cover, listCover);
+    if (cleanedMedia.length) {
+      blocks = syncGallerySrcsFromMedia(blocks, cleanedMedia);
     }
     if (blocks === localeData.blocks && body === localeData.body) continue;
     out[locale] = { ...localeData, blocks, body };

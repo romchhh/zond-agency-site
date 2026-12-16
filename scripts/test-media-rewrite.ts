@@ -6,6 +6,8 @@ import {
   mediaMatchKey,
   syncGallerySrcsFromMedia,
   gallerySrcsMatchMedia,
+  stripBannerFromMediaList,
+  stripBannerFromGalleryBlocks,
 } from "../src/lib/admin/media-captions";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -65,9 +67,10 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
 }
 
 // 3) applyBodyDocMediaEdits single media slot across locales.
+// Cover is distinct from gallery media so strip-banner does not shift indices.
 {
   const prev = {
-    shared: { media, cover: "/assets/cases/home-hub/01.jpg" },
+    shared: { media, cover: "/assets/cases/home-hub/cover.mp4" },
     uk: { blocks, body },
     en: { blocks, body },
     ru: { blocks, body },
@@ -212,6 +215,33 @@ const body = "[IMG: media/home-hub/02.jpg]\n\n[IMG: media/home-hub/03.jpg]";
   ];
   const synced = syncGallerySrcsFromMedia(bad, ["media/1.jpg", "media/2.jpg"]) as typeof bad;
   assert(synced[0]!.images[0]!.src.includes("1.jpg"), "direct sync");
+}
+
+// 11) cover/listCover must be stripped from media + gallery blocks.
+{
+  const mediaList = ["media/home-hub/01.jpg", "media/home-hub/02.jpg"];
+  const cleaned = stripBannerFromMediaList(
+    mediaList,
+    "/assets/cases/home-hub/01.jpg",
+    "/assets/cases/home-hub/cover.mp4",
+  );
+  assert(cleaned.length === 1 && cleaned[0]?.includes("02"), "banner stripped from media");
+  const blocks = [
+    {
+      type: "gallery",
+      images: [
+        { src: "/assets/cases/home-hub/01.jpg" },
+        { src: "/assets/cases/home-hub/02.jpg" },
+      ],
+    },
+  ];
+  const stripped = stripBannerFromGalleryBlocks(
+    blocks,
+    "/assets/cases/home-hub/01.jpg",
+    null,
+  ) as typeof blocks;
+  assert(stripped[0]!.images.length === 1, "cover removed from gallery");
+  assert(stripped[0]!.images[0]!.src.includes("02"), "02 remains");
 }
 
 console.log("ok", mediaMatchKey("media/home-hub/01.jpg"));

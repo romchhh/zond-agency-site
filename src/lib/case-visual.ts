@@ -11,6 +11,7 @@ import { getCaseDetailPath } from "@/i18n/routing";
 import { isDeliverablesBlock, normalizeArticleContent } from "@/lib/article-blocks";
 import { getCaseTestimonial } from "@/i18n/cases/case-meta";
 import { caseMediaSrc } from "@/lib/case-content";
+import { mediaMatchKey } from "@/lib/admin/media-captions";
 
 type BodyToken =
   | { type: "heading"; level: number; title: string }
@@ -289,7 +290,12 @@ function dedupeCaseVisualBlocks(
   blocks: CaseVisualBlock[],
   excludeSrc: Array<string | null | undefined>,
 ): CaseVisualBlock[] {
-  const exclude = new Set(excludeSrc.filter((src): src is string => Boolean(src)));
+  const exclude = new Set(
+    excludeSrc
+      .filter((src): src is string => Boolean(src?.trim()))
+      .map((src) => mediaMatchKey(src))
+      .filter(Boolean),
+  );
   const deduped: CaseVisualBlock[] = [];
 
   for (const block of blocks) {
@@ -298,7 +304,8 @@ function dedupeCaseVisualBlocks(
       continue;
     }
 
-    const images = block.images.filter((image) => !exclude.has(image.src));
+    // Banner (cover / listCover / hero) must not reappear as a gallery slide.
+    const images = block.images.filter((image) => !exclude.has(mediaMatchKey(image.src)));
     if (!images.length) continue;
 
     deduped.push({
@@ -833,8 +840,13 @@ export function buildCaseVisualBlocks(
   const content = caseItem.blocks ? null : extractCaseContent(body, caseItem);
 
   if (content) {
+    const bannerKeys = new Set(
+      [heroSrc, caseItem.cover, caseItem.listCover]
+        .filter((src): src is string => Boolean(src?.trim()))
+        .map((src) => mediaMatchKey(src)),
+    );
     content.images = content.images.filter(
-      (src) => src !== heroSrc && src !== caseItem.cover && !isCoverSrc(src),
+      (src) => !bannerKeys.has(mediaMatchKey(src)) && !isCoverSrc(src),
     );
   }
 
@@ -842,6 +854,7 @@ export function buildCaseVisualBlocks(
   const excludeSrc = [
     heroSrc,
     caseItem.cover,
+    caseItem.listCover,
     ...(content?.images.filter(isCoverSrc) ?? []),
   ];
 

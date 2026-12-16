@@ -21,6 +21,8 @@ import {
   gallerySrcsMatchMedia,
   mediaMatchKey,
   normalizeCaptionEntry,
+  stripBannerFromGalleryBlocks,
+  stripBannerFromMediaList,
   syncGallerySrcsFromMedia,
   type LocalizedCaption,
   type MediaCaptionsStore,
@@ -178,22 +180,41 @@ export function CasePageEditor({ value, onChange }: Props) {
     ? (shared.mediaCaptions as MediaCaptionsStore)
     : {};
 
-  // shared.media is canonical — pull block galleries back in sync so the
-  // page blocks below (and the public case page) show the same photos.
+  // shared.media is canonical for galleries; cover/listCover stay out of media.
   useEffect(() => {
-    if (!media.length) return;
+    const cover = shared.cover;
+    const listCover = shared.listCover;
+    const cleanedMedia = stripBannerFromMediaList(media, cover, listCover);
     let nextDoc: CaseBodyDoc | null = null;
+
+    if (cleanedMedia !== media) {
+      nextDoc = {
+        ...doc,
+        shared: { ...shared, media: cleanedMedia },
+      };
+    }
+
+    const mediaForBlocks = cleanedMedia;
     for (const loc of locales) {
       const data = (nextDoc ?? doc)[loc];
       if (!data?.blocks) continue;
-      if (gallerySrcsMatchMedia(data.blocks, media)) continue;
-      const synced = syncGallerySrcsFromMedia(data.blocks, media) as CaseVisualBlock[];
-      if (synced === data.blocks) continue;
+      let blocks = stripBannerFromGalleryBlocks(
+        data.blocks,
+        cover,
+        listCover,
+      ) as CaseVisualBlock[];
+      if (mediaForBlocks.length && !gallerySrcsMatchMedia(blocks, mediaForBlocks)) {
+        blocks = syncGallerySrcsFromMedia(blocks, mediaForBlocks) as CaseVisualBlock[];
+      }
+      if (blocks === data.blocks) continue;
       if (!nextDoc) nextDoc = { ...doc };
-      nextDoc[loc] = { ...data, blocks: synced };
+      nextDoc[loc] = { ...data, blocks };
     }
+
     if (nextDoc) onChange(nextDoc);
-  }, [doc, media, onChange]);
+    // shared object identity changes often; cover/listCover + media are the inputs that matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional narrow deps
+  }, [doc, media, onChange, shared.cover, shared.listCover]);
 
   /** Captions live in gallery blocks per locale; mediaCaptions is optional overlay. */
   const captionMap = useMemo(() => {
@@ -368,12 +389,50 @@ export function CasePageEditor({ value, onChange }: Props) {
           <AdminMediaField
             label="Картка (listCover)"
             value={shared.listCover ?? ""}
-            onChange={(listCover) => patchShared({ listCover })}
+            onChange={(listCover) => {
+              const nextMedia = stripBannerFromMediaList(media, shared.cover, listCover);
+              const nextDoc: CaseBodyDoc = {
+                ...doc,
+                shared: { ...shared, listCover, media: nextMedia },
+              };
+              for (const loc of locales) {
+                const data = doc[loc];
+                if (!data?.blocks) continue;
+                nextDoc[loc] = {
+                  ...data,
+                  blocks: stripBannerFromGalleryBlocks(
+                    data.blocks,
+                    shared.cover,
+                    listCover,
+                  ) as CaseVisualBlock[],
+                };
+              }
+              onChange(nextDoc);
+            }}
           />
           <AdminMediaField
             label="Банер сторінки (cover) — фото або відео"
             value={shared.cover ?? ""}
-            onChange={(cover) => patchShared({ cover })}
+            onChange={(cover) => {
+              const nextMedia = stripBannerFromMediaList(media, cover, shared.listCover);
+              const nextDoc: CaseBodyDoc = {
+                ...doc,
+                shared: { ...shared, cover, media: nextMedia },
+              };
+              for (const loc of locales) {
+                const data = doc[loc];
+                if (!data?.blocks) continue;
+                nextDoc[loc] = {
+                  ...data,
+                  blocks: stripBannerFromGalleryBlocks(
+                    data.blocks,
+                    cover,
+                    shared.listCover,
+                  ) as CaseVisualBlock[],
+                };
+              }
+              onChange(nextDoc);
+            }}
           />
         </div>
         <AdminTextField

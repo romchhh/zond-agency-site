@@ -4,8 +4,8 @@ import { applyGalleryCaptionMap } from "./localize-gallery-captions";
 
 const media = (name: string) => `/assets/cases/home-hub/${name}`;
 
+// Gallery media only — page banner is `cover` (01.jpg), not repeated here.
 const homeHubMedia = [
-  "media/home-hub/01.jpg",
   "media/home-hub/02.jpg",
   "media/home-hub/03.jpg",
   "media/home-hub/04.jpg",
@@ -42,11 +42,6 @@ const blocksUk: CaseVisualBlock[] = [
       { label: "Ніша", value: "двері, вікна, фурнітура" },
       { label: "Продукт", value: "home & living" },
     ],
-  },
-  {
-    type: "gallery",
-    layout: "wide",
-    images: [{ src: media("01.jpg"), caption: "Шоурум HOME HUB" }],
   },
   {
     type: "gallery",
