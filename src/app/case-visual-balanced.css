@@ -1180,7 +1180,12 @@
     margin-inline: 0;
   }
 
-  /* Single column: a video beside a photo must not collapse to a grey strip. */
+  /* Single column: pair-stretch (height:100% / aspect-ratio:auto) collapses
+     video frames to 0 because there is no sibling photo in the same row. */
+  .case-visual-page.visual.balanced .gallery.pair:has(img) .image-button:has(video),
+  .case-visual-page.visual.balanced .gallery.pair:has(img) .image-button:has(.case-visual-gallery-video),
+  .case-visual-page.visual.balanced .gallery.triple:has(img) .image-button:has(video),
+  .case-visual-page.visual.balanced .gallery.triple:has(img) .image-button:has(.case-visual-gallery-video),
   .case-visual-page.visual.balanced .gallery .image-button:has(video),
   .case-visual-page.visual.balanced .gallery .image-button:has(.case-visual-gallery-video),
   .case-visual-page.visual.balanced .media.wide .image-button:has(video),

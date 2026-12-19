@@ -94,7 +94,9 @@ export default function LoopedVideo({
       },
     );
 
-    observer.observe(video);
+    // Observe the frame, not the <video>: a collapsed/absolute video has 0 height
+    // and never intersects, so the source never attaches on mobile.
+    observer.observe(video.parentElement ?? video);
 
     const onVisible = () => {
       if (document.hidden) {
@@ -125,6 +127,7 @@ export default function LoopedVideo({
     if (!video) return;
     if (!shouldLoad) {
       video.pause();
+      video.removeAttribute("src");
       video.load();
       return;
     }
@@ -151,13 +154,7 @@ export default function LoopedVideo({
       preload={shouldLoad ? (priority ? "auto" : "metadata") : "none"}
       poster={mediaPoster}
       aria-label={ariaLabel}
-    >
-      {shouldLoad ? (
-        <source
-          src={mediaSrc}
-          type={mediaSrc.includes(".webm") ? "video/webm" : "video/mp4"}
-        />
-      ) : null}
-    </video>
+      src={shouldLoad ? mediaSrc : undefined}
+    />
   );
 }
