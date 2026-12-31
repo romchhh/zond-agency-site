@@ -956,6 +956,27 @@ ul {
   line-height: 1;
 }
 
+@media (scripting: enabled) {
+  .stat strong[data-stat-pending] {
+    visibility: hidden;
+  }
+}
+
+/* Keep the grid sized to the final value while the digits change. */
+.stat strong[data-stat-value] {
+  position: relative;
+}
+
+.stat strong[data-stat-value]::before {
+  content: attr(data-stat-value);
+  visibility: hidden;
+}
+
+.stat strong > span {
+  position: absolute;
+  inset: 0;
+}
+
 .stat > span {
   display: block;
   color: #73736f;
