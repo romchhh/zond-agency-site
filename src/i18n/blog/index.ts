@@ -18,7 +18,12 @@ export function getBlogPosts(locale: Locale): BlogPost[] {
   const posts =
     readCmsDocSync<BlogPost[]>(`blog/posts/${locale}`) ??
     postsByLocaleFallback[locale];
-  return posts.filter((post) => isContentVisible("blog", post.slug));
+  const seen = new Set<string>();
+  return posts.filter(({ slug }) => {
+    if (seen.has(slug)) return false;
+    seen.add(slug);
+    return isContentVisible("blog", slug);
+  });
 }
 
 export function getBlogPost(locale: Locale, slug: string): BlogPost | undefined {

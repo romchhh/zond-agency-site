@@ -44,7 +44,7 @@ export default function BrandingPage({
         locale={locale}
         dictionary={dictionary}
         slug="branding"
-        price={findServicePrice(copy, seo)}
+        price={findServicePrice(copy.sub) ?? findServicePrice(copy, seo)}
       />
       <Header locale={locale} dictionary={dictionary} />
       <main className="sp">

@@ -1,44 +1,78 @@
 # ZOND Agency
 
-> Українська агенція брендингу з 2019 року. Створюємо стратегії, айдентику, дизайн і комунікації для бізнесу.
+> Брендингова агенція в Києві, працює з 2021 року. Стратегія, неймінг, логотип, айдентика, брендбук, упаковка і SMM.
 
 ## About
 
-ZOND — команда стратегів, дизайнерів і креативних мислителів. Ми допомагаємо брендам зайняти сильну позицію на ринку через стратегію, візуальну ідентичність і цифрові рішення.
+ZOND це команда маркетологів, дизайнерів і креативних мислителів, яка створює бренди та комунікації для бізнесу.
 
-- 6+ років на ринку
-- 100+ реалізованих проєктів
-- 50+ брендів у 12 країнах
+- 5+ років на ринку
+- 300+ реалізованих проєктів
+- 30+ ніш у 8 країнах
+- 95% клієнтів рекомендують ZOND
+
+Сайт доступний українською (https://zond.agency), російською (https://zond.agency/ru) та англійською (https://zond.agency/en).
 
 ## Services
 
-- Стратегія бренду
-- Позиціонування
-- Неймінг
-- Логотип
-- Айдентика
-- Брендбук
-- Слоган і комунікація
-- Персонаж бренду
-- Упаковка
-- Графічний дизайн
-- Веб-розробка
-- SMM
+- [Брендинг](https://zond.agency/our-services/branding): розробка бренду від позиціонування до брендбуку
+- [Айдентика](https://zond.agency/our-services/identity): айдентика та фірмовий стиль компанії
+- [Брендбук](https://zond.agency/our-services/brandbook): правила використання логотипу, кольорів, шрифтів і графіки
+- [Логотип](https://zond.agency/our-services/logo): логотип з нуля, логобук, файли для друку й digital
+- [Ребрендинг](https://zond.agency/our-services/rebranding): аудит, оновлення позиціонування і логотипу, план переходу
+- [Неймінг](https://zond.agency/our-services/naming): назва бренду, критерії, мовна перевірка
+- [Позиціонування](https://zond.agency/our-services/positioning): аудит бізнесу, ринку й аудиторії, стратегія бренду
+- [Слоган і комунікація](https://zond.agency/our-services/communication): головна ідея, слоган, ключові повідомлення
+- [Голос бренду](https://zond.agency/our-services/brand-voice): гайд з тоном, словами й прикладами текстів
+- [Персонаж бренду](https://zond.agency/our-services/brand-character): маскот з характером, позами й гайдом
+- [Аудит бренду](https://zond.agency/our-services/brand-audit): перевірка позиціонування, стилю й комунікацій
+- [Маркетингові дослідження](https://zond.agency/our-services/marketing-research): конкуренти, аудиторія і попит
+- [Упаковка](https://zond.agency/our-services/packaging): дизайн упаковки, адаптації смаків та об'ємів, макети для друку
+- [Дизайн етикеток](https://zond.agency/our-services/labels): етикетка для одного товару або всієї лінійки
+- [Графічний дизайн](https://zond.agency/our-services/graphics): поліграфія, зовнішня реклама і презентації
+- [Дизайн презентацій](https://zond.agency/our-services/presentations): презентації для компаній та інвесторів
+- [Дизайн каталогів](https://zond.agency/our-services/catalogs): дизайн і верстка каталогу продукції
+- [Технічна інфографіка](https://zond.agency/our-services/infographics): схеми обладнання та інфографіка для виробників
+- [Ілюстрація](https://zond.agency/our-services/illustration): комерційна ілюстрація для упаковки, сайту й реклами
+- [Моушн-дизайн](https://zond.agency/our-services/motion-design): анімація логотипу та ролики для бізнесу
+- [Дизайн шрифтів](https://zond.agency/our-services/font-design): фірмовий шрифт, кирилиця й латиниця
+- [Веб-розробка](https://zond.agency/our-services/web-development): корпоративний сайт у стилі бренду
+- [SMM](https://zond.agency/our-services/smm): стратегія, контент і візуальний стиль у соцмережах
+- [Інфлюенс маркетинг](https://zond.agency/our-services/influence-marketing): підбір блогерів і рекламні кампанії
+- [Marketing 360](https://zond.agency/our-services/marketing360): стратегія, контент, SMM, реклама і дизайн одним підрядником
 
-## Notable clients
+## Cases
 
-monobank, Нова Пошта, blisk, agroton, LUMI, SPACES, kineto, verte
+- [AXIMOD](https://zond.agency/projects/aximod): брендинг і айдентика, гальмівні системи
+- [Home Hub](https://zond.agency/projects/home-hub): брендинг, двері, вікна й фурнітура
+- [Digital Residence](https://zond.agency/projects/digital-residence): логотип, айдентика і брендбук, Азербайджан
+- [Київ, місто кожного](https://zond.agency/projects/kyiv-tourism-department): соціальна кампанія для Управління туризму КМДА
+- [Carbit](https://zond.agency/projects/carbit): логотип і айдентика сервісу пошуку авто
+- [Нове місто](https://zond.agency/projects/nove-misto): логотип, айдентика і брендбук забудовника в Бучі
+- [FLUPS](https://zond.agency/projects/flups): брендинг і паковання корму для тварин
+- [Гощаночка](https://zond.agency/projects/goshchanochka): брендинг і паковання молочної продукції
+- [KAVLORA](https://zond.agency/projects/kavlora): стратегія та айдентика виробника дерев'яних виробів
+- [AHMAD TEA](https://zond.agency/projects/ahmad-tea): комунікаційна стратегія чайного бренду
+- [BIT School](https://zond.agency/projects/bit-school): брендинг і логотип школи програмування для дітей
+- [Terminal Borivaje](https://zond.agency/projects/terminal-borivaje): брендинг і логотип агротермінала в Одеській області
+- [Tbiliso](https://zond.agency/projects/tbiliso): ребрендинг грузинського ресторану в Києві
+- [ALTEP](https://zond.agency/projects/altep): оновлення бренду виробника опалювального обладнання
+- [Техно Груп](https://zond.agency/projects/techno-group): ребрендинг інженерної компанії
+- [Акула Мама](https://zond.agency/projects/akula-mama): логотип і паковання рибних закусок
+- [ЯКОМОГА](https://zond.agency/projects/yakomoga): айдентика доставки японської кухні
+- [NOVO Development](https://zond.agency/projects/novo-development): брендинг і брендбук житлового комплексу на Балі
+- [Добірка упаковки](https://zond.agency/projects/packaging): роботи з дизайну упаковки для продуктів і напоїв
 
 ## Contact
 
 - Email: ask@zond.agency
 - Phone: +38 099 742 41 54
+- Address: Київ, вул. Васильківська, 89
 - Instagram: https://www.instagram.com/zond.agency/
-- Website: https://www.zond.agency
+- [Консультація](https://zond.agency/contact)
 
-## Site sections
+## Other pages
 
-- /#services — послуги
-- /#projects — кейси та проєкти
-- /#team — команда
-- /#contact — консультація
+- [Усі послуги](https://zond.agency/services)
+- [Усі кейси](https://zond.agency/cases)
+- [Блог про брендинг](https://zond.agency/blog)
